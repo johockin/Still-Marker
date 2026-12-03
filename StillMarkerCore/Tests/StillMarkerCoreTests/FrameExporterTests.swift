@@ -96,3 +96,40 @@ final class FrameExporterTests: XCTestCase {
         XCTAssertEqual(result.succeeded + result.failed + result.cancelled, frames.count)
     }
 }
+
+
+extension FrameExporterTests {
+    func testSingleAndBatchProvenanceInEveryFormat() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let image = ImageUtilities.nsImage(from: try ImageUtilitiesTests.makeImage())
+        let processor = ExportMock(image: image)
+        let video = URL(fileURLWithPath: "/private/source/film.mov")
+        for format in ExportFormat.allCases {
+            let single = folder.appendingPathComponent("single.\(format.fileExtension)")
+            try await FrameExporter.exportSingle(videoURL: video, timestamp: 65.125, format: format, to: single, processor: processor)
+            try StillProvenanceTests.assertProvenance(Data(contentsOf: single), filename: "film.mov", seconds: 65.125, timecode: "00:01:05.125")
+            let frames = [65.125, 3723.456].map { Frame(timestamp: $0, image: image) }
+            let result = await FrameExporter.exportBatch(videoURL: video, frames: frames, format: format, to: folder, processor: processor)
+            XCTAssertEqual(result.succeeded, 2)
+            XCTAssertEqual(result.failed, 0)
+            for (index, output) in result.outputURLs.enumerated() {
+                try StillProvenanceTests.assertProvenance(Data(contentsOf: output), filename: "film.mov", seconds: frames[index].timestamp,
+                    timecode: index == 0 ? "00:01:05.125" : "01:02:03.456")
+            }
+        }
+    }
+    func testInvalidTimestampDoesNotExtractOrWrite() async throws {
+        let processor = ExportMock(image: ImageUtilities.nsImage(from: try ImageUtilitiesTests.makeImage()))
+        let destination = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".png")
+        do {
+            try await FrameExporter.exportSingle(videoURL: URL(fileURLWithPath: "/source.mov"), timestamp: .nan,
+                format: .png, to: destination, processor: processor)
+            XCTFail("Expected invalid timestamp error")
+        } catch { XCTAssertTrue(error is VideoProcessingError) }
+        let calls = await processor.calls
+        XCTAssertEqual(calls, 0)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: destination.path))
+    }
+}
