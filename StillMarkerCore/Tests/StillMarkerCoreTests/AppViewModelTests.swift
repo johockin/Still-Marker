@@ -84,6 +84,8 @@ final class AppViewModelTests: XCTestCase {
         XCTAssertEqual(model.skippedFrameCount, 2)
         XCTAssertEqual(model.lastBackendUsed, .avFoundation)
         XCTAssertEqual(model.videoDuration, 8)
+        XCTAssertEqual(model.state, .results)
+        XCTAssertTrue(model.theater.shouldSettleIntoGrid)
     }
     func testSupersededFramesAndErrorsCannotCorruptNewVideo() async throws {
         let (root, processor, _, model) = try fixture()
@@ -209,6 +211,45 @@ final class AppViewModelTests: XCTestCase {
         XCTAssertEqual(model.selectedVideoURL, b)
         XCTAssertEqual(model.skippedFrameCount, 1)
         XCTAssertNil(model.errorBannerMessage)
+    }
+
+    func testTheaterPicksPersistAndSurvivePausedCompletion() async throws {
+        let (root, processor, store, model) = try fixture()
+        defer { model.cleanupTempFiles(); try? FileManager.default.removeItem(at: root) }
+        let url = root.appendingPathComponent("theater.mov")
+        model.startProcessing(videoURL: url)
+        try await waitForRequest(url, processor: processor)
+        let first = frame(0), second = frame(1)
+        await processor.stream(first, for: url)
+        try await settle { model.extractedFrames.count == 1 }
+        model.addTheatricalPick(first)
+        model.addTheatricalPick(first)
+        model.theater.togglePause()
+        await processor.stream(second, for: url)
+        try await settle { model.extractedFrames.count == 2 }
+        XCTAssertEqual(model.theater.scrubIndex, 0)
+        XCTAssertEqual(store.load()?.pickTimestamps, [0])
+        await processor.finish(url, frames: [first, second])
+        try await settle { model.state == .results }
+        XCTAssertEqual(model.consumeTheatricalPicks(), [first])
+        model.cancelProcessing()
+        XCTAssertEqual(model.theater, TheaterState())
+    }
+
+    func testTheaterPickPreservesPendingRestoreAndExportFormat() throws {
+        let (root, _, store, model) = try fixture()
+        defer { model.cleanupTempFiles(); try? FileManager.default.removeItem(at: root) }
+        let url = root.appendingPathComponent("saved.mov")
+        model.selectedVideoURL = url
+        model.pendingRestore = PersistedSession(videoPath: url.path, pickTimestamps: [4],
+            pickSourceIndices: [4], lastViewMode: "grid", lastFrameIndex: 0, selectedExportFormat: "TIFF")
+        let current = frame(1)
+        model.extractedFrames = [current]
+        model.addTheatricalPick(current)
+        XCTAssertEqual(store.load()?.pickTimestamps, [4, 1])
+        XCTAssertEqual(store.load()?.pickSourceIndices, [4, 0])
+        XCTAssertEqual(store.load()?.selectedExportFormat, "TIFF")
+        XCTAssertNotNil(model.pendingRestore)
     }
 
 }

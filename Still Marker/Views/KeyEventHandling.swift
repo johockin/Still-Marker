@@ -19,6 +19,7 @@ struct KeyEventHandlingView: NSViewRepresentable {
     let onDownArrow: () -> Void
     let onEscape: () -> Void
     let onPick: () -> Void
+    var onSpace: (() -> Void)? = nil
 
     func makeNSView(context: Context) -> KeyCaptureView {
         let view = KeyCaptureView()
@@ -30,6 +31,7 @@ struct KeyEventHandlingView: NSViewRepresentable {
         view.onDownArrow = onDownArrow
         view.onEscape = onEscape
         view.onPick = onPick
+        view.onSpace = onSpace
         return view
     }
 
@@ -42,6 +44,7 @@ struct KeyEventHandlingView: NSViewRepresentable {
         nsView.onDownArrow = onDownArrow
         nsView.onEscape = onEscape
         nsView.onPick = onPick
+        nsView.onSpace = onSpace
     }
 }
 
@@ -54,6 +57,7 @@ class KeyCaptureView: NSView {
     var onDownArrow: (() -> Void)?
     var onEscape: (() -> Void)?
     var onPick: (() -> Void)?
+    var onSpace: (() -> Void)?
 
     override var acceptsFirstResponder: Bool { true }
     override var canBecomeKeyView: Bool { true }
@@ -93,7 +97,8 @@ class KeyCaptureView: NSView {
         case 53: // Escape
             onEscape?()
         case 49: // Space bar
-            onPick?()
+            guard !event.isARepeat else { return }
+            (onSpace ?? onPick)?()
         case 35: // P key
             onPick?()
         default:

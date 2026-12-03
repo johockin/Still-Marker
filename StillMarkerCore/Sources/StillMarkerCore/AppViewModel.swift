@@ -6,6 +6,8 @@ public enum AppState: Equatable, Sendable { case upload, processing, results }
 
 @MainActor
 public final class AppViewModel: ObservableObject {
+    @Published public var theater = TheaterState()
+    public private(set) var extractionStartedAt = Date()
     @Published public var state: AppState = .upload
     @Published public var selectedVideoURL: URL?
     @Published public var extractedFrames: [Frame] = []
@@ -69,6 +71,7 @@ public final class AppViewModel: ObservableObject {
             let directory = try tempStore.makeSessionDirectory()
             activeSessionDirectory = directory
             state = .processing
+            extractionStartedAt = Date()
             processingMessage = "Analyzing video..."
             if let saved = sessionStore.load(), saved.videoPath == videoURL.path {
                 pendingRestore = saved
@@ -131,6 +134,7 @@ public final class AppViewModel: ObservableObject {
         processingMessage = ""
         pendingRestore = nil
         theatricalPicks = []
+        theater = TheaterState()
         isExtractionComplete = false
         skippedFrameCount = 0
         lastBackendUsed = nil
@@ -167,6 +171,7 @@ public final class AppViewModel: ObservableObject {
                         guard let self, self.isCurrent(generation), !self.isExtractionComplete else { return }
                         if !self.extractedFrames.contains(where: { $0.id == frame.id }) {
                             self.extractedFrames.append(frame)
+                            self.theater.update(frameCount: self.extractedFrames.count)
                         }
                     }
                 }, progressCallback: { [weak self] progress, message in
@@ -184,6 +189,8 @@ public final class AppViewModel: ObservableObject {
             lastBackendUsed = result.backend
             processingProgress = 1
             isExtractionComplete = true
+            theater.update(frameCount: extractedFrames.count, complete: true)
+            if theater.shouldSettleIntoGrid { state = .results }
             processingTask = nil
         } catch {
             guard isCurrent(generation) else { return }
@@ -226,9 +233,16 @@ public final class AppViewModel: ObservableObject {
     public func addTheatricalPick(_ frame: Frame) {
         guard !theatricalPicks.contains(where: { abs($0.timestamp - frame.timestamp) < 0.01 }) else { return }
         theatricalPicks.append(frame)
-        persistSession(pickTimestamps: theatricalPicks.map(\.timestamp),
-                       pickSourceIndices: theatricalPicks.map { pick in
-                           extractedFrames.firstIndex(where: { abs($0.timestamp - pick.timestamp) < 0.01 }) ?? -1
-                       }, viewMode: "grid", frameIndex: 0, format: ExportFormat.png.rawValue)
+        // A theater pick must not erase picks or export preferences queued for restore.
+        let saved = pendingRestore
+        var timestamps = saved?.pickTimestamps ?? []
+        var indices = saved?.pickSourceIndices ?? []
+        for pick in theatricalPicks where !timestamps.contains(where: { abs($0 - pick.timestamp) < 0.01 }) {
+            timestamps.append(pick.timestamp)
+            indices.append(extractedFrames.firstIndex(where: { abs($0.timestamp - pick.timestamp) < 0.01 }) ?? -1)
+        }
+        persistSession(pickTimestamps: timestamps, pickSourceIndices: indices,
+                       viewMode: "grid", frameIndex: 0,
+                       format: saved?.selectedExportFormat ?? ExportFormat.png.rawValue)
     }
 }

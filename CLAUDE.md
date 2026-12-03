@@ -4,8 +4,8 @@
 
 ## Current Status
 
-**Phase**: M9 — Theatrical Extraction (Phase 1+2 implemented, awaiting QA)
-**Next**: M9 Phase 3 (recent strip / retro-pick), then Phase 4-5
+**Phase**: M9 — Theatrical Extraction (Phases 3–5 implemented in isolated Sprint 2b lane, awaiting review)
+**Next**: Planning review and Johnny’s visual QA of Sprint 2b
 **Blockers**: None
 
 ### Roadmap (next up)
@@ -429,6 +429,13 @@ Two-part: (a) immediately tighten the allowlist + show a useful error for unsupp
 ---
 
 ## Action Log
+
+### 2026-12-03 - Sprint 2b: theatrical extraction phases 3–5
+- **Agent**: Codex, isolated `workshop/still-marker-sprint2b`, built on Sprint 2a.
+- **Change**: Shared headlessly renderable TheaterScene; 12-thumbnail recent strip with timestamp hover and retro-pick, gold pick bloom, Space picks/toggles visual pause, P picks, arrows scrub all extracted frames. Live display follows extraction without artificial pacing. Subtle vignette/static grain, rate-based ETA after 30 seconds, existing Cancel retained. Completion settles into the native grid even when paused, with picks preserved.
+- **Core**: TheaterState owns window, pause, scrub bounds and ETA. AppViewModel updates transport per frame, routes completion and preserves pending restored picks/export format when persisting theater picks.
+- **Evidence**: 16 targeted TheaterTests/AppViewModelTests pass; two production-scene PNGs inspected under `.build-lane/shots`. Debug xcodebuild attempted but sandbox prevents package cache writes. App source typecheck recorded in `.build-lane/typecheck.log`. Full suite left to review runner under lane rules.
+- **Limits**: Headless only; no app launch/install, main-checkout edits or commits. Animation feel remains human QA. See `docs/sprint2b-theater.md`.
 
 ### 2026-12-03 - Sprint 2a: native results grid (isolated Workshop lane)
 - **Agent**: Codex, branch `workshop/still-marker-sprint2a`; based on Sprint 1 r2.
