@@ -126,6 +126,35 @@ final class GridTests: XCTestCase {
         }
     }
 
+    @MainActor func testCardAppearancePreservesPortraitImageAndReadableBadges() throws {
+        let image = NSImage(size: CGSize(width: 30, height: 90), flipped: false) { rect in
+            NSColor.red.setFill(); rect.fill(); return true
+        }
+        for appearance in [NSAppearance.Name.aqua, .darkAqua] {
+            let card = GridCardView(frame: CGRect(x: 0, y: 0, width: 180, height: 101))
+            card.appearance = NSAppearance(named: appearance)
+            card.frameImage = Frame(timestamp: 65, thumbnail: image)
+            card.picked = true
+            card.showTimecode = true
+            let bitmap = try XCTUnwrap(card.bitmapImageRepForCachingDisplay(in: card.bounds))
+            card.cacheDisplay(in: card.bounds, to: bitmap)
+            let png = try XCTUnwrap(bitmap.representation(using: .png, properties: [:]))
+            XCTAssertGreaterThan(png.count, 1000)
+            // The portrait must stay centered with neutral pillarboxes in either appearance.
+            let center = try XCTUnwrap(bitmap.colorAt(x: bitmap.pixelsWide / 2, y: bitmap.pixelsHigh / 2)?.usingColorSpace(.deviceRGB))
+            let pillar = try XCTUnwrap(bitmap.colorAt(x: bitmap.pixelsWide / 4, y: bitmap.pixelsHigh / 2)?.usingColorSpace(.deviceRGB))
+            XCTAssertGreaterThan(center.redComponent, 0.8)
+            XCTAssertLessThan(center.greenComponent, 0.2)
+            XCTAssertEqual(pillar.redComponent, pillar.greenComponent, accuracy: 0.03)
+            XCTAssertEqual(pillar.greenComponent, pillar.blueComponent, accuracy: 0.03)
+            if let path = ProcessInfo.processInfo.environment["TEST_RUNNER_STILLMARKER_SHOTS"] {
+                let url = URL(fileURLWithPath: path, isDirectory: true)
+                try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+                try png.write(to: url.appendingPathComponent("card-\(appearance.rawValue).png"))
+            }
+        }
+    }
+
     @MainActor func testProgressiveAppendPicksKeyboardAndReveal() throws {
         let frames = fixture(1000)
         let grid = NativeResultsGrid(frame: CGRect(x: 0, y: 0, width: 1000, height: 640))

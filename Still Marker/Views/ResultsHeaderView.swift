@@ -12,24 +12,46 @@ struct ResultsHeaderView: View {
     let onCancelExport: () -> Void
 
     var body: some View {
-        HStack(spacing: 14) {
-            Button("‹ new video", action: viewModel.resetToUpload)
-            VStack(alignment: .leading, spacing: 3) {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 20) { identity; actions }
+            VStack(alignment: .leading, spacing: 14) {
+                identity
+                HStack { Spacer(minLength: 0); actions }
+            }
+        }
+        .buttonStyle(MarkerButtonStyle())
+        .font(.system(size: 15))
+        .foregroundStyle(Theme.text)
+        .padding(20)
+    }
+
+    private var identity: some View {
+        HStack(spacing: 16) {
+            Button(action: viewModel.resetToUpload) {
+                Label("New video", systemImage: "chevron.left")
+            }
+            VStack(alignment: .leading, spacing: 6) {
                 Text(viewModel.selectedVideoURL?.lastPathComponent ?? "Video")
+                    .font(.system(size: 16, weight: .medium))
                     .lineLimit(1).truncationMode(.middle)
                 ViewThatFits(in: .horizontal) {
                     Text(description + backendDescription)
                     Text(description)
-                }.font(.caption).foregroundStyle(Theme.textDim)
+                }.font(.system(size: 14)).foregroundStyle(Theme.textSecondary)
             }
-            Spacer(minLength: 4)
+            Spacer(minLength: 0)
+        }
+    }
+
+    private var actions: some View {
+        HStack(spacing: 10) {
             Button("−") { zoom = max(100, zoom - 40) }.disabled(zoom <= 100)
-                .help("Smaller thumbnails")
+                .help("Smaller thumbnails").accessibilityLabel("Smaller thumbnails")
             Button("+") { zoom = min(320, zoom + 40) }.disabled(zoom >= 320)
-                .help("Larger thumbnails")
+                .help("Larger thumbnails").accessibilityLabel("Larger thumbnails")
             Picker("Format", selection: $format) {
                 ForEach(ExportFormat.allCases, id: \.self) { Text($0.rawValue).tag($0) }
-            }.labelsHidden().frame(width: 145)
+            }.labelsHidden().controlSize(.large).frame(width: 145)
             if !viewModel.isExtractionComplete {
                 Button("Cancel", action: viewModel.cancelProcessing)
                     .keyboardShortcut(".", modifiers: .command)
@@ -37,14 +59,10 @@ struct ResultsHeaderView: View {
             if isExporting {
                 Button("Cancel export", action: onCancelExport)
             } else {
-                if pickCount > 0 { Button("export \(pickCount) picks", action: onExportPicks) }
-                Button("export all", action: onExportAll)
+                if pickCount > 0 { Button("Export \(pickCount) picks", action: onExportPicks) }
+                Button("Export all", action: onExportAll)
             }
-        }
-        .buttonStyle(.plain)
-        .font(.system(size: 13))
-        .foregroundStyle(Theme.textSecondary)
-        .padding(.horizontal, 20).padding(.vertical, 14)
+        }.fixedSize(horizontal: true, vertical: false)
     }
 
     private var backendDescription: String {

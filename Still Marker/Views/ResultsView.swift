@@ -80,10 +80,9 @@ struct ResultsView: View {
 
     @ViewBuilder private var notice: some View {
         if let message = toast ?? exporter.message ?? viewModel.errorBannerMessage {
-            HStack {
-                Text(message).font(.callout)
-                Button("Dismiss") { toast = nil; exporter.message = nil; viewModel.errorBannerMessage = nil }
-            }.padding().background(.regularMaterial).cornerRadius(8).padding(24)
+            MarkerNotice(message: message) {
+                toast = nil; exporter.message = nil; viewModel.errorBannerMessage = nil
+            }
         }
     }
 

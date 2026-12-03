@@ -4,8 +4,8 @@
 
 ## Current Status
 
-**Phase**: M9 — Theatrical Extraction (Phases 3–5 implemented in isolated Sprint 2b lane, awaiting review)
-**Next**: Planning review and Johnny’s visual QA of Sprint 2b-2 (restored 1.5-second theater pace)
+**Phase**: Sprint 2d — M7 visual consistency slice implemented in isolated lane, awaiting review
+**Next**: Planning review of M7 visual slice; separate follow-ups for window persistence, first-run keys, and Sprint 2c UI wiring. Theater retains the 1.5-second pace.
 **Blockers**: None
 
 ### Roadmap (next up)
@@ -13,7 +13,7 @@
 - **NSScrollView-based grid (M9 deferred)** — Replace SwiftUI ScrollView wrapping the LazyVGrid with an NSViewRepresentable around NSScrollView. Required for: (a) truly continuous teleprompter auto-scroll during extraction, (b) bigger fixes for snappiness/responsiveness in the grid. SwiftUI ScrollView's `scrollTo` is anchor-based and produces visible stepping when called repeatedly during streaming updates — multiple SwiftUI-only attempts (linear animation, spring, throttling) all retained the steppy feel. NSScrollView gives pixel-level scroll position control + continuous animation via NSAnimationContext / display-link.
 - **Apple-native hover grow animation for grid hover preview** — Currently the hover preview overlay appears instantly (snappy, no jitter). Multiple SwiftUI-only attempts at a smooth grow-from-cell animation introduced jitter / sliding artifacts. Doing it right likely requires either: a CAAnimation-driven custom view via NSViewRepresentable, or a much more carefully orchestrated SwiftUI implementation (matchedGeometryEffect, anchor-aware transitions, suppression during cell-to-cell). User explicitly asked us to defer rather than ship a janky version.
 - **M9 Theatrical extraction experience** — Full brief below. Turns extraction wait into the opening act: frames appear full-bleed as they come through, user can pick them as they pass. See "M9 — Theatrical Extraction Brief" section.
-- **Resume M7 redesign batch 2** — UploadProcessingView, ResultsView header, FilmstripView, FrameCardView, SettingsView, StillMarkerApp (M7 brief lower in this file).
+- **Review M7 redesign batch 2** — Visual slice prepared in Sprint 2d; see action log and headless fixture renders. Window persistence remains separate.
 - **Window size/position persistence** (Issue #10).
 - **Error/failure UX** (Issue #5 partial — codec coverage is solved, but extraction-time per-frame failures still print silently).
 
@@ -376,7 +376,7 @@ Severity-ranked. #1 and #2 fixed in this session; the rest are open.
 - ✅ **#9 (partial) Finder Open With** — `Info.plist` `CFBundleDocumentTypes` updated to advertise the broader format set now that FFmpeg fallback is in place.
 
 ### Open — Significant
-- **#4 Half-finished M7 redesign.** Only `Theme.swift`, `FrameControlsView`, and `FramePreviewComponents` got the "bigger + glassy" treatment. Upload screen, grid header, filmstrip, frame card, settings still old. Visual inconsistency is more jarring than the original was.
+- **#4 M7 redesign awaiting review.** Sprint 2d visual slice extends the shared glass/material language to Upload, responsive grid header, filmstrip, native/SwiftUI cards, notices and Settings. Headless renders cover light/dark layouts; live Liquid Glass compositing still needs review.
 - **#5 Silent error states.** Unsupported file dropped on the upload screen → `print` only, no toast. (Note: drag onto the *grid* does show a toast — `ResultsView.swift:844`. Upload screen path doesn't.) Frames that fail to extract → silently skipped, leaving gaps. `AVFoundationProcessor.swift:85`, `UploadProcessingView.swift:252`.
 - **#6 Ad-hoc signed only, not notarized.** Cannot be shared with another user without Gatekeeper friction (right-click → Open dance). Unshippable as a product.
 - **#7 No way to cancel processing.** Drop a 3-hour video by mistake → no escape.
@@ -429,6 +429,14 @@ Two-part: (a) immediately tighten the allowlist + show a useful error for unsupp
 ---
 
 ## Action Log
+
+### 2026-12-03 - Sprint 2d: M7 visual consistency slice (item 1036)
+- **Agent**: Codex, isolated `workshop/still-marker-sprint2d`, from `edad676`.
+- **Scope**: First concern only under Planning's one-chunk rule. Bigger Upload hero; 44pt header controls with adaptive two-row layout; larger filmstrip with active-frame reveal on narrow windows; 13pt native card timecodes and larger pick badges; shared material notices; larger glass appearance tiles. Glass helpers now honor their requested shape. Existing actions, extraction, export metadata and 1.5s theater timing preserved.
+- **Files**: Theme, UploadProcessingView, ResultsHeaderView, ResultsView, FilmstripView, FrameCardView, SettingsView; core NativeGridLayout and GridTests; `tools/render-screens.{sh,swift}`.
+- **Validation**: 9 targeted GridTests pass, including portrait/pillarbox pixel assertions in both appearances. Headless fixture renderer compiles app view sources and produces 16 light/dark screen captures; no app launch or visible window. Debug xcodebuild attempted, blocked by sandbox write denial for SwiftPM manifest diagnostics in Library/Caches. No full suite (lane rule).
+- **Review limits**: Offscreen snapshots establish layout, not live Liquid Glass compositing. No install, commit, push or main-checkout changes.
+- **Follow-ups for Planning**: Window geometry persistence; dismiss-once keyboard legend; density/re-extraction UI with busy guards; Cmd-C TIFF+PNG; contact-sheet save panel. Drafted as separate backlog items in lane `note.md` because direct backlog edits are forbidden.
 
 ### 2026-12-03 - Sprint 2b-2: restore contemplative theater pace (item 1040)
 - **Agent**: Codex, isolated `workshop/still-marker-sprint2b-2`, based on `78d4860`.

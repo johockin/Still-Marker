@@ -29,23 +29,17 @@ private struct AppearanceTile: View {
         Button(action: action) {
             VStack(spacing: 6) {
                 Image(systemName: icon)
-                    .font(.system(size: 18, weight: .medium))
-                    .frame(height: 22)
+                    .font(.system(size: 24, weight: .medium))
+                    .frame(height: 30)
 
                 Text(appearance.label)
-                    .font(.system(size: 11, weight: isSelected ? .semibold : .regular))
+                    .font(.system(size: 15, weight: isSelected ? .semibold : .regular))
             }
             .frame(maxWidth: .infinity)
-            .padding(.vertical, 12)
-            .foregroundColor(isSelected ? Theme.gold : Theme.textDim)
-            .background(
-                RoundedRectangle(cornerRadius: 8)
-                    .fill(isSelected ? Theme.gold.opacity(0.12) : (isHovered ? Theme.surfaceHover : Color.clear))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 8)
-                    .strokeBorder(isSelected ? Theme.gold.opacity(0.5) : (isHovered ? Theme.borderSubtle : Color.clear), lineWidth: 1)
-            )
+            .padding(.vertical, 18)
+            .foregroundColor(isSelected ? Theme.gold : Theme.textSecondary)
+            .glassButton(isActive: isSelected)
+            .accessibilityAddTraits(isSelected ? .isSelected : [])
         }
         .buttonStyle(PlainButtonStyle())
         .onHover { hovering in
@@ -120,7 +114,7 @@ struct SettingsView: View {
                     .font(.headline)
 
                 Text("We'd love to hear how you're using Still Marker and any ideas you have for future features.")
-                    .font(.system(size: 12))
+                    .font(.system(size: 14))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
 
@@ -129,8 +123,8 @@ struct SettingsView: View {
 
             Spacer()
         }
-        .padding(20)
-        .frame(width: 440, height: 460)
+        .padding(28)
+        .frame(width: 500, height: 580)
         .preferredColorScheme(preferredScheme)
         .onAppear {
             AppAppearance.apply(selectedAppearance)
@@ -155,12 +149,12 @@ struct SettingsView: View {
     private func aboutItem(icon: String, text: String) -> some View {
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: icon)
-                .font(.system(size: 13))
+                .font(.system(size: 15))
                 .foregroundStyle(.secondary)
                 .frame(width: 18)
 
             Text(text)
-                .font(.system(size: 12))
+                .font(.system(size: 14))
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -177,23 +171,16 @@ private struct FeedbackButton: View {
         Button(action: action) {
             HStack(spacing: 8) {
                 Image(systemName: "arrow.up.right.square")
-                    .font(.system(size: 13, weight: .medium))
+                    .font(.system(size: 15, weight: .medium))
                 Text("Share Feedback")
-                    .font(.system(size: 13, weight: .medium))
+                    .font(.system(size: 15, weight: .medium))
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 8)
             .foregroundColor(isHovered ? Theme.gold : Theme.textSecondary)
-            .background(
-                RoundedRectangle(cornerRadius: 8)
-                    .fill(isHovered ? Theme.gold.opacity(0.10) : Theme.surfaceSubtle)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 8)
-                    .strokeBorder(isHovered ? Theme.gold.opacity(0.4) : Theme.borderSubtle, lineWidth: 1)
-            )
+
         }
-        .buttonStyle(PlainButtonStyle())
+        .buttonStyle(MarkerButtonStyle())
         .onHover { hovering in
             withAnimation(.easeOut(duration: 0.15)) {
                 isHovered = hovering

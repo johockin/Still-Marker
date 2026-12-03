@@ -123,15 +123,47 @@ extension View {
             if isActive {
                 self
                     .contentShape(RoundedRectangle(cornerRadius: cornerRadius))
-                    .glassEffect(.regular.interactive())
+                    .glassEffect(.regular.interactive(), in: RoundedRectangle(cornerRadius: cornerRadius))
             } else {
                 self
                     .contentShape(RoundedRectangle(cornerRadius: cornerRadius))
-                    .glassEffect(.regular)
+                    .glassEffect(.regular, in: RoundedRectangle(cornerRadius: cornerRadius))
             }
         } else {
             self
                 .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: cornerRadius))
         }
+    }
+}
+
+// Shared, always-visible controls. Containers use material, never stacked glass.
+struct MarkerButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.system(size: 15, weight: .medium))
+            .padding(.horizontal, 14)
+            .frame(minWidth: 44, minHeight: 44)
+            .foregroundStyle(Theme.text)
+            .glassButton()
+            .opacity(isEnabled ? (configuration.isPressed ? 0.7 : 1) : 0.4)
+    }
+}
+
+struct MarkerNotice: View {
+    let message: String
+    let dismiss: () -> Void
+    var body: some View {
+        HStack(spacing: 20) {
+            Text(message).font(.system(size: 15)).foregroundStyle(Theme.text)
+                .fixedSize(horizontal: false, vertical: true)
+            Button("Dismiss", action: dismiss).buttonStyle(.plain)
+                .font(.system(size: 15, weight: .medium))
+                .frame(minWidth: 64, minHeight: 44)
+                .foregroundStyle(Theme.gold)
+        }
+        .padding(.horizontal, 20).padding(.vertical, 8)
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 12))
+        .padding(24)
     }
 }

@@ -32,7 +32,21 @@ struct FilmstripView: View {
     }
 
     var body: some View {
-        HStack(spacing: 4) {
+        ViewThatFits(in: .horizontal) {
+            strip
+            ScrollViewReader { proxy in
+                ScrollView(.horizontal, showsIndicators: false) { strip }
+                    .onAppear { proxy.scrollTo(currentIndex, anchor: .center) }
+                    .onChange(of: currentIndex) { index in proxy.scrollTo(index, anchor: .center) }
+            }
+        }
+        .frame(height: 65)
+        .padding(12)
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 12))
+    }
+
+    private var strip: some View {
+        HStack(spacing: 8) {
             ForEach(visibleIndices, id: \.self) { index in
                 let frame = frames[index]
                 let isActive = index == currentIndex
@@ -43,17 +57,20 @@ struct FilmstripView: View {
                             .resizable()
                             .aspectRatio(contentMode: .fit)
                     }
-                    .frame(width: 80, height: 45)
-                    .clipShape(RoundedRectangle(cornerRadius: 2))
+                    .frame(width: 104, height: 59)
+                    .clipShape(RoundedRectangle(cornerRadius: 6))
                     .overlay(
-                        RoundedRectangle(cornerRadius: 2)
-                            .strokeBorder(isActive ? Theme.gold : Color.clear, lineWidth: 1.5)
+                        RoundedRectangle(cornerRadius: 6)
+                            .strokeBorder(isActive ? Theme.gold : Color.clear, lineWidth: 3)
                     )
-                    .opacity(isActive ? 1.0 : 0.5)
+                    .opacity(isActive ? 1.0 : 0.8)
                 }
+                .id(index)
                 .buttonStyle(PlainButtonStyle())
+                .help(frame.formattedTimestamp)
+                .accessibilityLabel("Frame \(index + 1), \(frame.formattedTimestamp)")
+                .accessibilityAddTraits(isActive ? .isSelected : [])
             }
         }
-        .frame(height: 55)
     }
 }
