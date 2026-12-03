@@ -70,16 +70,19 @@ public final class SessionStore: @unchecked Sendable {
             var match: Int?
             if saved.pickSourceIndices.indices.contains(position) {
                 let hint = saved.pickSourceIndices[position]
-                if frames.indices.contains(hint), abs(frames[hint].timestamp - timestamp) <= tolerance {
+                if frames.indices.contains(hint), abs(frames[hint].timestamp - timestamp) < min(0.5, tolerance) {
                     match = hint
                 }
             }
             if match == nil {
-                match = frames.indices.filter { frames[$0].timestamp.isFinite && abs(frames[$0].timestamp - timestamp) <= tolerance }
+                match = frames.indices.filter { frames[$0].timestamp.isFinite && abs(frames[$0].timestamp - timestamp) < tolerance }
                     .min { abs(frames[$0].timestamp - timestamp) < abs(frames[$1].timestamp - timestamp) }
             }
             if let index = match, indices.insert(index).inserted {
-                picks.append(frames[index])
+                let source = frames[index]
+                // Retain source identity for grid selection, and the saved nudge for export.
+                picks.append(Frame(id: source.id, timestamp: timestamp, thumbnail: source.thumbnail,
+                                   fullImageURL: source.fullImageURL))
             }
         }
         return (picks, indices)

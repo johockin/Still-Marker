@@ -17,7 +17,10 @@ struct ResultsHeaderView: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text(viewModel.selectedVideoURL?.lastPathComponent ?? "Video")
                     .lineLimit(1).truncationMode(.middle)
-                Text(description).font(.caption).foregroundStyle(Theme.textDim)
+                ViewThatFits(in: .horizontal) {
+                    Text(description + backendDescription)
+                    Text(description)
+                }.font(.caption).foregroundStyle(Theme.textDim)
             }
             Spacer(minLength: 4)
             Button("−") { zoom = max(100, zoom - 40) }.disabled(zoom <= 100)
@@ -44,9 +47,13 @@ struct ResultsHeaderView: View {
         .padding(.horizontal, 20).padding(.vertical, 14)
     }
 
+    private var backendDescription: String {
+        viewModel.lastBackendUsed.map { $0 == .ffmpeg ? " · FFmpeg" : " · AVFoundation" } ?? ""
+    }
+
     private var description: String {
-        let interval = String(format: "%g", viewModel.extractionInterval)
-        let backend = viewModel.lastBackendUsed.map { $0 == .ffmpeg ? " · FFmpeg" : " · AVFoundation" } ?? ""
-        return "\(viewModel.extractedFrames.count) frames · 1 every \(interval)s\(backend)"
+        let summary = ResultsPresentation.gridDescription(frameCount: viewModel.extractedFrames.count,
+            interval: viewModel.extractionInterval, duration: viewModel.videoDuration)
+        return summary
     }
 }

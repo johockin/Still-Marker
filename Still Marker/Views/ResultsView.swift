@@ -13,6 +13,7 @@ struct ResultsView: View {
     @ObservedObject var viewModel: AppViewModel
     @StateObject private var exporter = ResultsExportCoordinator()
     @State private var previewing = false
+    @State private var gear: NudgeGear = .fine
     @State private var currentIndex = 0
     @State private var visibleCount = 0
     @State private var hoveredID: UUID?
@@ -25,7 +26,7 @@ struct ResultsView: View {
     @AppStorage("gridZoom") private var storedZoom: Double = 0
 
     private var zoom: Binding<Double> {
-        Binding(get: { storedZoom > 0 ? storedZoom : 180 }, set: { storedZoom = $0 })
+        Binding(get: { ResultsPresentation.thumbnailSize(frameCount: viewModel.extractedFrames.count, zoom: storedZoom) }, set: { storedZoom = $0 })
     }
     private var sortedPicks: [Frame] { picks.keys.sorted().compactMap { picks[$0] } }
 
@@ -33,9 +34,9 @@ struct ResultsView: View {
         ZStack {
             Theme.background.ignoresSafeArea()
             if previewing {
-                FramePreviewView(viewModel: viewModel, currentIndex: $currentIndex, picks: $picks,
+                FramePreviewView(viewModel: viewModel, currentIndex: $currentIndex, picks: $picks, gear: $gear,
                     onBack: { previewing = false }, onExportAll: exportAll,
-                    onExport: { exporter.exportSingle(videoURL: viewModel.selectedVideoURL, frame: $0, format: format) },
+                    onExport: { exporter.exportSingle(videoURL: viewModel.selectedVideoURL, frame: $0, format: $format) },
                     onMessage: { toast = $0 })
             } else { grid }
             if isDragOver {
@@ -78,7 +79,7 @@ struct ResultsView: View {
             ScrollViewReader { proxy in
                 ScrollView {
                     ZStack(alignment: .topLeading) {
-                        LazyVGrid(columns: [GridItem(.adaptive(minimum: zoom.wrappedValue), spacing: 6)], spacing: 6) {
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: zoom.wrappedValue, maximum: 360), spacing: 6)], spacing: 6) {
                             ForEach(Array(viewModel.extractedFrames.prefix(visibleCount).enumerated()), id: \.element.id) { index, frame in
                                 FrameCard(frame: frame, isSelected: previewing && currentIndex == index,
                                     isHovered: hoveredID == frame.id, isPicked: picks[index] != nil,
@@ -144,11 +145,11 @@ struct ResultsView: View {
     }
 
     private func exportAll() {
-        exporter.exportBatch(videoURL: viewModel.selectedVideoURL, frames: viewModel.extractedFrames, format: format)
+        exporter.exportBatch(videoURL: viewModel.selectedVideoURL, frames: viewModel.extractedFrames, format: $format)
     }
     private func exportPicks() {
         let snapshot = picks
-        exporter.exportBatch(videoURL: viewModel.selectedVideoURL, frames: sortedPicks, format: format) {
+        exporter.exportBatch(videoURL: viewModel.selectedVideoURL, frames: sortedPicks, format: $format) {
             // Keep picks made or changed while the export was running.
             for (index, frame) in snapshot where picks[index] == frame { picks.removeValue(forKey: index) }
         }

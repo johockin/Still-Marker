@@ -19,6 +19,28 @@ final class SessionStoreTests: XCTestCase {
     }
     private func frame(_ time: Double) -> Frame { Frame(timestamp: time, thumbnail: NSImage(size: NSSize(width: 1, height: 1))) }
 
+    func testRestoredPickUsesNearestFrameAndPreservesNudge() {
+        let frames = [frame(0), frame(1), frame(2)]
+        let restored = SessionStore.matchRestoredPicks(saved: record([1.4], indices: [0]), in: frames)
+        XCTAssertEqual(restored.sourceIndices, [1])
+        XCTAssertEqual(restored.frames.first?.id, frames[1].id)
+        XCTAssertEqual(restored.frames.first?.timestamp, 1.4)
+    }
+
+    func testRestoredPickTrustsCloseSourceIndexAndPreservesNudge() {
+        let frames = [frame(0), frame(0.3), frame(1)]
+        let restored = SessionStore.matchRestoredPicks(saved: record([0.4], indices: [0]), in: frames)
+        XCTAssertEqual(restored.sourceIndices, [0])
+        XCTAssertEqual(restored.frames.first?.timestamp, 0.4)
+    }
+
+    func testRestoredPickOutsideToleranceIsOmitted() {
+        let restored = SessionStore.matchRestoredPicks(saved: record([4], indices: [0]),
+                                                      in: [frame(0), frame(1), frame(2)])
+        XCTAssertTrue(restored.frames.isEmpty)
+        XCTAssertTrue(restored.sourceIndices.isEmpty)
+    }
+
     func testRoundTripAtomicOverwriteAndClear() throws {
         let store = SessionStore(fileURL: fileURL)
         store.save(record())

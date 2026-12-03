@@ -5,6 +5,7 @@ struct FramePreviewView: View {
     @ObservedObject var viewModel: AppViewModel
     @Binding var currentIndex: Int
     @Binding var picks: [Int: Frame]
+    @Binding var gear: NudgeGear
     let onBack: () -> Void
     let onExportAll: () -> Void
     let onExport: (Frame) -> Void
@@ -12,7 +13,6 @@ struct FramePreviewView: View {
     @State private var refinedTimestamp: Double?
     @State private var refinedFrame: Frame?
     @State private var isRefining = false
-    @State private var gear: NudgeGear = .fine
     @State private var refineTask: Task<Void, Never>?
     @State private var refinementGeneration = UUID()
 
