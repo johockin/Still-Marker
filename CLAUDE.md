@@ -430,6 +430,12 @@ Two-part: (a) immediately tighten the allowlist + show a useful error for unsupp
 
 ## Action Log
 
+### 2026-12-03 - Sprint 2a: native results grid (isolated Workshop lane)
+- **Agent**: Codex, branch `workshop/still-marker-sprint2a`; based on Sprint 1 r2.
+- **Change**: ResultsView now bridges to an NSScrollView/NSCollectionView grid in StillMarkerCore; display-link pixel follow, immediate manual disengagement, Core Animation hover loupe and native input/cell reuse. Header, drops, preview, export and persistence retained.
+- **Evidence**: 8 targeted GridTests pass, including 300-frame offscreen PNGs at two zooms and 1,000-frame append/reveal. App source typecheck passed. Debug xcodebuild attempted but package manifest sandbox creation is denied in this lane. Full suite deferred to review runner under lane rules.
+- **Review**: `docs/sprint2a-native-grid.md` maps parity to code/tests. No UI launch, install, main-checkout changes or commits; awaiting Planning review and Johnny's Go. Perceived smoothness still needs human QA.
+
 ### 2026-12-02 - Sprint 1: Core Stability, Concurrency & Test Foundation (`workshop/sprint1-stability`)
 - **Agents**: Antigravity (orchestration + audit fixes) + Codex Pro `gpt-6-astra` (core refactor + test suite) + Claude API `claude-opus-5-5` (adversarial concurrency audit, $1.30)
 - **Changes**:

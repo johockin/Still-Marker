@@ -2,22 +2,13 @@ import SwiftUI
 import AppKit
 import StillMarkerCore
 
-struct CellFramePreference: PreferenceKey {
-    static var defaultValue: [UUID: CGRect] = [:]
-    static func reduce(value: inout [UUID: CGRect], nextValue: () -> [UUID: CGRect]) {
-        value.merge(nextValue()) { _, new in new }
-    }
-}
-
 struct ResultsView: View {
     @ObservedObject var viewModel: AppViewModel
     @StateObject private var exporter = ResultsExportCoordinator()
     @State private var previewing = false
+    @State private var hasOpenedPreview = false
     @State private var gear: NudgeGear = .fine
     @State private var currentIndex = 0
-    @State private var visibleCount = 0
-    @State private var hoveredID: UUID?
-    @State private var cellFrames: [UUID: CGRect] = [:]
     @State private var picks: [Int: Frame] = [:]
     @State private var format: ExportFormat = .png
     @State private var isDragOver = false
@@ -76,55 +67,14 @@ struct ResultsView: View {
                 Text("\(viewModel.skippedFrameCount) frames could not be decoded. Available frames are ready to use.")
                     .font(.callout).foregroundStyle(Theme.textSecondary).padding(8)
             }
-            ScrollViewReader { proxy in
-                ScrollView {
-                    ZStack(alignment: .topLeading) {
-                        LazyVGrid(columns: [GridItem(.adaptive(minimum: zoom.wrappedValue, maximum: 360), spacing: 6)], spacing: 6) {
-                            ForEach(Array(viewModel.extractedFrames.prefix(visibleCount).enumerated()), id: \.element.id) { index, frame in
-                                FrameCard(frame: frame, isSelected: previewing && currentIndex == index,
-                                    isHovered: hoveredID == frame.id, isPicked: picks[index] != nil,
-                                    onTap: { open(index) }, onDoubleTap: { open(index) },
-                                    onHover: { hoveredID = $0 ? frame.id : nil })
-                                .background(GeometryReader { geo in
-                                    Color.clear.preference(key: CellFramePreference.self,
-                                        value: [frame.id: geo.frame(in: .named("gridContent"))])
-                                })
-                                .id(index)
-                            }
-                        }.padding(.horizontal, 40).padding(.vertical, 24)
-                        hoverOverlay
-                    }.coordinateSpace(name: "gridContent")
-                }
-                .onPreferenceChange(CellFramePreference.self) { cellFrames = $0 }
-                .task {
-                    visibleCount = max(visibleCount, min(currentIndex + 1, viewModel.extractedFrames.count))
-                    await Task.yield()
-                    guard !Task.isCancelled else { return }
-                    if currentIndex > 0 { proxy.scrollTo(currentIndex, anchor: .center) }
-                }
-                .task(id: viewModel.extractedFrames.count) {
-                    if visibleCount > viewModel.extractedFrames.count {
-                        visibleCount = viewModel.extractedFrames.count
-                    }
-                    while visibleCount < viewModel.extractedFrames.count {
-                        guard !Task.isCancelled else { return }
-                        visibleCount = min(visibleCount + 8, viewModel.extractedFrames.count)
-                        do { try await Task.sleep(nanoseconds: 16_000_000) } catch { return }
-                    }
-                }
-            }
-        }
-    }
-
-    @ViewBuilder private var hoverOverlay: some View {
-        if viewModel.isExtractionComplete, let id = hoveredID, let rect = cellFrames[id],
-           let frame = viewModel.extractedFrames.first(where: { $0.id == id }) {
-            Image(nsImage: frame.thumbnail).resizable().aspectRatio(contentMode: .fit)
-                .frame(width: rect.width * 1.8, height: rect.height * 1.8)
-                .clipShape(RoundedRectangle(cornerRadius: 2))
-                .shadow(color: .black.opacity(0.45), radius: 12, x: 0, y: 6)
-                .offset(x: rect.midX - rect.width * 0.9, y: rect.midY - rect.height * 0.9)
-                .allowsHitTesting(false)
+            NativeGridBridge(frames: viewModel.extractedFrames, pickedIndices: Set(picks.keys),
+                zoom: storedZoom, complete: viewModel.isExtractionComplete, currentIndex: currentIndex,
+                revealOnMount: hasOpenedPreview,
+                onOpen: open, onFocus: { currentIndex = $0 }, onPick: { index in
+                    guard viewModel.extractedFrames.indices.contains(index) else { return }
+                    if picks[index] != nil { picks.removeValue(forKey: index) }
+                    else { picks[index] = viewModel.extractedFrames[index] }
+                })
         }
     }
 
@@ -140,7 +90,7 @@ struct ResultsView: View {
     private func open(_ index: Int) {
         guard viewModel.extractedFrames.indices.contains(index) else { return }
         currentIndex = index
-        hoveredID = nil
+        hasOpenedPreview = true
         previewing = true
     }
 
@@ -191,5 +141,33 @@ struct ResultsView: View {
             }
         }
         return true
+    }
+}
+
+private struct NativeGridBridge: NSViewRepresentable {
+    let frames: [Frame]
+    let pickedIndices: Set<Int>
+    let zoom: Double
+    let complete: Bool
+    let currentIndex: Int
+    let revealOnMount: Bool
+    let onOpen: (Int) -> Void
+    let onFocus: (Int) -> Void
+    let onPick: (Int) -> Void
+
+    func makeNSView(context: Context) -> NativeResultsGrid {
+        let grid = NativeResultsGrid(frame: .zero)
+        grid.gold = NSColor(Theme.gold)
+        updateNSView(grid, context: context)
+        // Re-created after preview: Esc lands on the exact source frame.
+        if complete || revealOnMount || currentIndex > 0 { grid.reveal(currentIndex) }
+        return grid
+    }
+    func updateNSView(_ grid: NativeResultsGrid, context: Context) {
+        grid.onOpen = onOpen
+        grid.onFocus = onFocus
+        grid.onPick = onPick
+        grid.update(frames: frames, picks: pickedIndices, zoom: zoom,
+                    extractionComplete: complete, focusedIndex: currentIndex)
     }
 }

@@ -34,3 +34,6 @@ build/
 # Local Swift package build products
 .build/
 .swiftpm/
+
+# Isolated Workshop lane verification artifacts
+.build-lane/
