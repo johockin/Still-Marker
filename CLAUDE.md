@@ -4,8 +4,8 @@
 
 ## Current Status
 
-**Phase**: M9 — Theatrical Extraction (Phase 1+2 implemented, awaiting QA)
-**Next**: M9 Phase 3 (recent strip / retro-pick), then Phase 4-5
+**Phase**: Sprint 2.5 — Deadpan identity and legacy-session migration implemented in isolated lane, awaiting review
+**Next**: Planning review of item 1046; see docs/sprint2-5/README.md. No signing, installation or UI launch in this lane.
 **Blockers**: None
 
 ### Roadmap (next up)
@@ -13,8 +13,8 @@
 - **NSScrollView-based grid (M9 deferred)** — Replace SwiftUI ScrollView wrapping the LazyVGrid with an NSViewRepresentable around NSScrollView. Required for: (a) truly continuous teleprompter auto-scroll during extraction, (b) bigger fixes for snappiness/responsiveness in the grid. SwiftUI ScrollView's `scrollTo` is anchor-based and produces visible stepping when called repeatedly during streaming updates — multiple SwiftUI-only attempts (linear animation, spring, throttling) all retained the steppy feel. NSScrollView gives pixel-level scroll position control + continuous animation via NSAnimationContext / display-link.
 - **Apple-native hover grow animation for grid hover preview** — Currently the hover preview overlay appears instantly (snappy, no jitter). Multiple SwiftUI-only attempts at a smooth grow-from-cell animation introduced jitter / sliding artifacts. Doing it right likely requires either: a CAAnimation-driven custom view via NSViewRepresentable, or a much more carefully orchestrated SwiftUI implementation (matchedGeometryEffect, anchor-aware transitions, suppression during cell-to-cell). User explicitly asked us to defer rather than ship a janky version.
 - **M9 Theatrical extraction experience** — Full brief below. Turns extraction wait into the opening act: frames appear full-bleed as they come through, user can pick them as they pass. See "M9 — Theatrical Extraction Brief" section.
-- **Resume M7 redesign batch 2** — UploadProcessingView, ResultsView header, FilmstripView, FrameCardView, SettingsView, StillMarkerApp (M7 brief lower in this file).
-- **Window size/position persistence** (Issue #10).
+- **Review M7 redesign batch 2** — Visual slice prepared in Sprint 2d; see action log and headless fixture renders. Window persistence remains separate.
+- **Window size/position persistence** (Issue #10) implemented in Sprint 2d-2; awaiting review.
 - **Error/failure UX** (Issue #5 partial — codec coverage is solved, but extraction-time per-frame failures still print silently).
 
 ### Active Priorities
@@ -376,7 +376,7 @@ Severity-ranked. #1 and #2 fixed in this session; the rest are open.
 - ✅ **#9 (partial) Finder Open With** — `Info.plist` `CFBundleDocumentTypes` updated to advertise the broader format set now that FFmpeg fallback is in place.
 
 ### Open — Significant
-- **#4 Half-finished M7 redesign.** Only `Theme.swift`, `FrameControlsView`, and `FramePreviewComponents` got the "bigger + glassy" treatment. Upload screen, grid header, filmstrip, frame card, settings still old. Visual inconsistency is more jarring than the original was.
+- **#4 M7 redesign awaiting review.** Sprint 2d visual slice extends the shared glass/material language to Upload, responsive grid header, filmstrip, native/SwiftUI cards, notices and Settings. Headless renders cover light/dark layouts; live Liquid Glass compositing still needs review.
 - **#5 Silent error states.** Unsupported file dropped on the upload screen → `print` only, no toast. (Note: drag onto the *grid* does show a toast — `ResultsView.swift:844`. Upload screen path doesn't.) Frames that fail to extract → silently skipped, leaving gaps. `AVFoundationProcessor.swift:85`, `UploadProcessingView.swift:252`.
 - **#6 Ad-hoc signed only, not notarized.** Cannot be shared with another user without Gatekeeper friction (right-click → Open dance). Unshippable as a product.
 - **#7 No way to cancel processing.** Drop a 3-hour video by mistake → no escape.
@@ -429,6 +429,41 @@ Two-part: (a) immediately tighten the allowlist + show a useful error for unsupp
 ---
 
 ## Action Log
+
+### 2026-12-03 - Sprint 2d-2: the new tools in his hands (item 1044)
+- **Agent**: Codex, isolated `workshop/still-marker-sprint2d-2`, based on `69451d9`.
+- **Scope**: All five authorized parts. Window frame persists and clamps to visible displays; dismiss-once key legend shares notice styling; Upload/grid density selectors call the existing re-extraction API and replace picks from its result; Cmd-C copies the refined preview or hovered/focused grid frame as full-source TIFF and PNG; contact-sheet export uses picks (all frames if empty), Letter/A4 and PDF/PNG save-panel accessories, with explicit PNG-size guidance.
+- **Guards**: Pick/export actions are blocked during re-extraction; copying/exporting use cancellation generations; copy notices expire; errors use the existing notice. The first-run legend reserves its own space so it cannot cover notices.
+- **Validation**: 31 targeted XCTest cases (`WindowPreferencesTests`, `GridTests`, `AppViewModelTests`) plus 4 headless coordinator tests pass. Copy tests use a memory sink, never the general clipboard. App-wide source typecheck passes. Renderer compiles production view sources and captures 18 light/dark fixtures; eight requested captures retained in `docs/sprint2d-2/`.
+- **Limits**: Headless validation only; native save-panel interaction and live window/compositing behavior await human review. No app launch, install, main-checkout changes, commits, push or full-suite run. Review note is the Planning handoff under this lane's write boundary.
+
+### 2026-12-03 - Sprint 2d: M7 visual consistency slice (item 1036)
+- **Agent**: Codex, isolated `workshop/still-marker-sprint2d`, from `edad676`.
+- **Scope**: First concern only under Planning's one-chunk rule. Bigger Upload hero; 44pt header controls with adaptive two-row layout; larger filmstrip with active-frame reveal on narrow windows; 13pt native card timecodes and larger pick badges; shared material notices; larger glass appearance tiles. Glass helpers now honor their requested shape. Existing actions, extraction, export metadata and 1.5s theater timing preserved.
+- **Files**: Theme, UploadProcessingView, ResultsHeaderView, ResultsView, FilmstripView, FrameCardView, SettingsView; core NativeGridLayout and GridTests; `tools/render-screens.{sh,swift}`.
+- **Validation**: 9 targeted GridTests pass, including portrait/pillarbox pixel assertions in both appearances. Headless fixture renderer compiles app view sources and produces 16 light/dark screen captures; no app launch or visible window. Debug xcodebuild attempted, blocked by sandbox write denial for SwiftPM manifest diagnostics in Library/Caches. No full suite (lane rule).
+- **Review limits**: Offscreen snapshots establish layout, not live Liquid Glass compositing. No install, commit, push or main-checkout changes.
+- **Follow-ups for Planning**: Window geometry persistence; dismiss-once keyboard legend; density/re-extraction UI with busy guards; Cmd-C TIFF+PNG; contact-sheet save panel. Drafted as separate backlog items in lane `note.md` because direct backlog edits are forbidden.
+
+### 2026-12-03 - Sprint 2b-2: restore contemplative theater pace (item 1040)
+- **Agent**: Codex, isolated `workshop/still-marker-sprint2b-2`, based on `78d4860`.
+- **Change**: Independent 1.5-second display ticks; extraction no longer jumps the shown frame. Strip/scrub bounds use displayed history. Grid waits for display catch-up plus extraction completion; Esc remains immediate. Arrows pause, Return resumes from the shown frame, P/Space pick without pausing. Hint updated; extraction ETA unchanged.
+- **Files**: TheaterState, TheaterScene, TheaterView, KeyEventHandling, AppViewModel; TheaterTests/AppViewModelTests; `docs/sprint2b-theater.md`.
+- **Evidence**: 19 targeted tests pass; both headless production-scene shots regenerated and inspected under `.build-lane/shots`. App source typecheck blocked by sandbox-exec / SwiftUI macro plugin; evidence in `.build-lane/typecheck.log`.
+- **Status**: Draft for Planning review; no UI launch/install, main-checkout edits, commits or full-suite run. Supersedes the live-edge playback/Space-pause behavior in the preceding Sprint 2b entry.
+
+### 2026-12-03 - Sprint 2b: theatrical extraction phases 3–5
+- **Agent**: Codex, isolated `workshop/still-marker-sprint2b`, built on Sprint 2a.
+- **Change**: Shared headlessly renderable TheaterScene; 12-thumbnail recent strip with timestamp hover and retro-pick, gold pick bloom, Space picks/toggles visual pause, P picks, arrows scrub all extracted frames. Live display follows extraction without artificial pacing. Subtle vignette/static grain, rate-based ETA after 30 seconds, existing Cancel retained. Completion settles into the native grid even when paused, with picks preserved.
+- **Core**: TheaterState owns window, pause, scrub bounds and ETA. AppViewModel updates transport per frame, routes completion and preserves pending restored picks/export format when persisting theater picks.
+- **Evidence**: 16 targeted TheaterTests/AppViewModelTests pass; two production-scene PNGs inspected under `.build-lane/shots`. Debug xcodebuild attempted but sandbox prevents package cache writes. App source typecheck recorded in `.build-lane/typecheck.log`. Full suite left to review runner under lane rules.
+- **Limits**: Headless only; no app launch/install, main-checkout edits or commits. Animation feel remains human QA. See `docs/sprint2b-theater.md`.
+
+### 2026-12-03 - Sprint 2a: native results grid (isolated Workshop lane)
+- **Agent**: Codex, branch `workshop/still-marker-sprint2a`; based on Sprint 1 r2.
+- **Change**: ResultsView now bridges to an NSScrollView/NSCollectionView grid in StillMarkerCore; display-link pixel follow, immediate manual disengagement, Core Animation hover loupe and native input/cell reuse. Header, drops, preview, export and persistence retained.
+- **Evidence**: 8 targeted GridTests pass, including 300-frame offscreen PNGs at two zooms and 1,000-frame append/reveal. App source typecheck passed. Debug xcodebuild attempted but package manifest sandbox creation is denied in this lane. Full suite deferred to review runner under lane rules.
+- **Review**: `docs/sprint2a-native-grid.md` maps parity to code/tests. No UI launch, install, main-checkout changes or commits; awaiting Planning review and Johnny's Go. Perceived smoothness still needs human QA.
 
 ### 2026-12-02 - Sprint 1: Core Stability, Concurrency & Test Foundation (`workshop/sprint1-stability`)
 - **Agents**: Antigravity (orchestration + audit fixes) + Codex Pro `gpt-6-astra` (core refactor + test suite) + Claude API `claude-opus-5-5` (adversarial concurrency audit, $1.30)
@@ -874,3 +909,12 @@ When running multiple Claude instances:
 ---
 
 *This file is the single source of truth. Preserve it at all costs.*
+
+
+### 2026-12-03 — Codex: Sprint 2.5 Deadpan (item 1046)
+- Renamed the visible product and bundle identity, retained internal project/package names, refreshed About, Upload, feedback link and README.
+- Added one-time, injected-directory legacy sandbox copy and non-overwriting preference import. Source remains untouched; failures log and continue. Real home comes from getpwuid; read-only legacy-container entitlement added.
+- Added launch bookmark restore and stale/denied-bookmark re-pick fallback retaining saved picks, nudges, view position and export format.
+- Verification: 29 targeted tests passed; all app sources typechecked; 18 headless captures rendered (About/Upload inspected in light and dark). Full Xcode build blocked by sandbox cache permissions. No full suite, commit, signing, packaging, install or UI launch.
+- Files: identity plist/project/entitlements, app entry, Settings/Upload, SessionStore, new LegacyMigration, AppViewModel and tests, renderer, README and docs/sprint2-5.
+- Status: in review, branch workshop/still-marker-sprint2-5-deadpan. Planning owns commitment intake and merge.

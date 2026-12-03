@@ -7,6 +7,7 @@ private actor BackendProbe: VideoProcessing {
     let behavior: Behavior
     private(set) var calls = 0
     private(set) var invalidations = 0
+    private(set) var densities: [ExtractionDensity] = []
     init(_ behavior: Behavior) { self.behavior = behavior }
     nonisolated func adaptiveInterval(forDuration duration: Double) -> Double { 1 }
     private func check() throws {
@@ -21,7 +22,8 @@ private actor BackendProbe: VideoProcessing {
         }
     }
     func getVideoDuration(videoURL: URL) async throws -> Double { try check(); return 2.5 }
-    func extractFrames(from videoURL: URL, offset: Double, sessionDirectory: URL, onFrame: (@Sendable (Frame) -> Void)?, progressCallback: @escaping @Sendable (Double, String) -> Void) async throws -> ExtractionResult {
+    func extractFrames(from videoURL: URL, offset: Double, density: ExtractionDensity, sessionDirectory: URL, onFrame: (@Sendable (Frame) -> Void)?, progressCallback: @escaping @Sendable (Double, String) -> Void) async throws -> ExtractionResult {
+        densities.append(density)
         try check()
         return ExtractionResult(frames: [], attemptedCount: 0, skippedCount: 0, backend: .avFoundation, sessionDirectory: sessionDirectory)
     }
@@ -47,13 +49,26 @@ private actor DeferredBackendProbe: VideoProcessing {
         throw VideoProcessingError.noFramesExtracted
     }
     func release() { continuation?.resume(); continuation = nil }
-    func extractFrames(from videoURL: URL, offset: Double, sessionDirectory: URL, onFrame: (@Sendable (Frame) -> Void)?, progressCallback: @escaping @Sendable (Double, String) -> Void) async throws -> ExtractionResult {
+    func extractFrames(from videoURL: URL, offset: Double, density: ExtractionDensity, sessionDirectory: URL, onFrame: (@Sendable (Frame) -> Void)?, progressCallback: @escaping @Sendable (Double, String) -> Void) async throws -> ExtractionResult {
         throw VideoProcessingError.noFramesExtracted
     }
     func extractSingleFrame(from videoURL: URL, at timestamp: Double) async throws -> NSImage { throw VideoProcessingError.noFramesExtracted }
     func invalidateCache(for videoURL: URL?) async {}
 }
 final class VideoProcessorTests: XCTestCase {
+    func testDensityReachesNativeAndFallbackIncludingCachedRoute() async throws {
+        let native = BackendProbe(.failure), fallback = BackendProbe(.success)
+        let processor = VideoProcessor(native: native, fallback: fallback)
+        let url = URL(fileURLWithPath: "/fixture.mov")
+        for density in [ExtractionDensity.threeSeconds, .tenSeconds] {
+            _ = try await processor.extractFrames(from: url, density: density,
+                sessionDirectory: url.deletingLastPathComponent(), progressCallback: { _, _ in })
+        }
+        let nativeDensities = await native.densities
+        let fallbackDensities = await fallback.densities
+        XCTAssertEqual(nativeDensities, [.threeSeconds])
+        XCTAssertEqual(fallbackDensities, [.threeSeconds, .tenSeconds])
+    }
     func testCancellationNeverFallsBackForAnyOperation() async throws {
         let url = URL(fileURLWithPath: "/fixture.mov")
         for behavior in [BackendProbe.Behavior.cancelled, .cancelThenFail] {

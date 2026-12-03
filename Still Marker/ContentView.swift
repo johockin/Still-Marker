@@ -5,6 +5,7 @@ struct ContentView: View {
     @ObservedObject var viewModel: AppViewModel
 
     var body: some View {
+        Group {
         switch viewModel.state {
         case .upload:
             UploadProcessingView(viewModel: viewModel)
@@ -20,5 +21,8 @@ struct ContentView: View {
             ResultsView(viewModel: viewModel)
                 .id(viewModel.selectedVideoURL)
         }
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) { FirstRunLegend().background(Theme.background) }
+        .animation(.easeInOut(duration: 0.35), value: viewModel.state)
     }
 }

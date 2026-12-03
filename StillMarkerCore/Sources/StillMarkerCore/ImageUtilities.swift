@@ -22,21 +22,26 @@ public enum ImageUtilities {
     }
 
     public static func encodeImageData(cgImage: CGImage, format: ExportFormat,
-                                       jpegQuality: Double = 1.0) -> Data? {
+                                       jpegQuality: Double = 1.0, provenance: StillProvenance? = nil) -> Data? {
         let data = NSMutableData()
         guard let destination = CGImageDestinationCreateWithData(data, format.contentType.identifier as CFString, 1, nil) else { return nil }
         let quality = jpegQuality.isFinite ? min(1, max(0, jpegQuality)) : 1
-        let properties: CFDictionary? = format == .jpeg
-            ? [kCGImageDestinationLossyCompressionQuality: quality] as CFDictionary : nil
+        var properties: [CFString: Any] = [:]
+        if format == .jpeg { properties[kCGImageDestinationLossyCompressionQuality] = quality }
         // Encode the original CGImage directly; do not redraw or normalize its profile.
-        CGImageDestinationAddImage(destination, cgImage, properties)
+        if let provenance {
+            guard let metadata = provenance.imageMetadata() else { return nil }
+            CGImageDestinationAddImageAndMetadata(destination, cgImage, metadata, properties as CFDictionary)
+        } else {
+            CGImageDestinationAddImage(destination, cgImage, properties as CFDictionary)
+        }
         guard CGImageDestinationFinalize(destination) else { return nil }
         return data as Data
     }
     public static func encodeImageData(nsImage: NSImage, format: ExportFormat,
-                                       jpegQuality: Double = 1.0) -> Data? {
+                                       jpegQuality: Double = 1.0, provenance: StillProvenance? = nil) -> Data? {
         guard let cgImage = nsImage.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return nil }
-        return encodeImageData(cgImage: cgImage, format: format, jpegQuality: jpegQuality)
+        return encodeImageData(cgImage: cgImage, format: format, jpegQuality: jpegQuality, provenance: provenance)
     }
     public static func nsImage(from cgImage: CGImage) -> NSImage {
         NSImage(cgImage: cgImage, size: NSSize(width: cgImage.width, height: cgImage.height))

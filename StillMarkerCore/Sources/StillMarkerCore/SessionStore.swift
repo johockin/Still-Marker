@@ -32,7 +32,12 @@ public final class SessionStore: @unchecked Sendable {
     public init(fileURL: URL? = nil) {
         let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
             ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support")
-        self.fileURL = fileURL ?? support.appendingPathComponent("Still Marker/session.json")
+        if fileURL == nil, let legacy = LegacyMigration.legacyLibrary() {
+            LegacyMigration.run(source: legacy.appendingPathComponent("Application Support/Still Marker"),
+                destination: support.appendingPathComponent("Deadpan"),
+                preferences: legacy.appendingPathComponent("Preferences/com.johnnyhockin.stillmarker.plist"))
+        }
+        self.fileURL = fileURL ?? support.appendingPathComponent("Deadpan/session.json")
     }
 
     public func save(_ session: PersistedSession) {
@@ -44,7 +49,7 @@ public final class SessionStore: @unchecked Sendable {
             try data.write(to: fileURL, options: .atomic)
         } catch {
             // Persistence is best-effort; an unwritable record must not interrupt extraction.
-            NSLog("Still Marker session save failed: %@", error.localizedDescription)
+            NSLog("Deadpan session save failed: %@", error.localizedDescription)
         }
     }
 

@@ -2,22 +2,14 @@ import SwiftUI
 import AppKit
 import StillMarkerCore
 
-struct CellFramePreference: PreferenceKey {
-    static var defaultValue: [UUID: CGRect] = [:]
-    static func reduce(value: inout [UUID: CGRect], nextValue: () -> [UUID: CGRect]) {
-        value.merge(nextValue()) { _, new in new }
-    }
-}
-
 struct ResultsView: View {
     @ObservedObject var viewModel: AppViewModel
     @StateObject private var exporter = ResultsExportCoordinator()
+    @State private var densityTask: Task<Void, Never>?
     @State private var previewing = false
+    @State private var hasOpenedPreview = false
     @State private var gear: NudgeGear = .fine
     @State private var currentIndex = 0
-    @State private var visibleCount = 0
-    @State private var hoveredID: UUID?
-    @State private var cellFrames: [UUID: CGRect] = [:]
     @State private var picks: [Int: Frame] = [:]
     @State private var format: ExportFormat = .png
     @State private var isDragOver = false
@@ -37,7 +29,8 @@ struct ResultsView: View {
                 FramePreviewView(viewModel: viewModel, currentIndex: $currentIndex, picks: $picks, gear: $gear,
                     onBack: { previewing = false }, onExportAll: exportAll,
                     onExport: { exporter.exportSingle(videoURL: viewModel.selectedVideoURL, frame: $0, format: $format) },
-                    onMessage: { toast = $0 })
+                    onMessage: { toast = $0 },
+                    onCopy: copy)
             } else { grid }
             if isDragOver {
                 Theme.overlayScrim.ignoresSafeArea()
@@ -59,7 +52,7 @@ struct ResultsView: View {
         .onChange(of: currentIndex) { _ in persist() }
         .onChange(of: previewing) { _ in persist() }
         .onChange(of: format) { _ in persist() }
-        .onDisappear { exporter.cancel() }
+        .onDisappear { densityTask?.cancel(); exporter.cancel() }
         .task(id: toast) {
             guard toast != nil else { return }
             do { try await Task.sleep(nanoseconds: 4_000_000_000) } catch { return }
@@ -71,87 +64,83 @@ struct ResultsView: View {
         VStack(spacing: 0) {
             ResultsHeaderView(viewModel: viewModel, pickCount: picks.count, zoom: zoom, format: $format,
                 isExporting: exporter.isExporting, onExportPicks: exportPicks,
-                onExportAll: exportAll, onCancelExport: { exporter.cancel(); exporter.message = "Export cancelled" })
+                onExportAll: exportAll, onCancelExport: { exporter.cancel(); exporter.message = "Export cancelled" },
+                onDensity: changeDensity, onContactSheet: exportContactSheet)
             if viewModel.skippedFrameCount > 0 {
                 Text("\(viewModel.skippedFrameCount) frames could not be decoded. Available frames are ready to use.")
                     .font(.callout).foregroundStyle(Theme.textSecondary).padding(8)
             }
-            ScrollViewReader { proxy in
-                ScrollView {
-                    ZStack(alignment: .topLeading) {
-                        LazyVGrid(columns: [GridItem(.adaptive(minimum: zoom.wrappedValue, maximum: 360), spacing: 6)], spacing: 6) {
-                            ForEach(Array(viewModel.extractedFrames.prefix(visibleCount).enumerated()), id: \.element.id) { index, frame in
-                                FrameCard(frame: frame, isSelected: previewing && currentIndex == index,
-                                    isHovered: hoveredID == frame.id, isPicked: picks[index] != nil,
-                                    onTap: { open(index) }, onDoubleTap: { open(index) },
-                                    onHover: { hoveredID = $0 ? frame.id : nil })
-                                .background(GeometryReader { geo in
-                                    Color.clear.preference(key: CellFramePreference.self,
-                                        value: [frame.id: geo.frame(in: .named("gridContent"))])
-                                })
-                                .id(index)
-                            }
-                        }.padding(.horizontal, 40).padding(.vertical, 24)
-                        hoverOverlay
-                    }.coordinateSpace(name: "gridContent")
-                }
-                .onPreferenceChange(CellFramePreference.self) { cellFrames = $0 }
-                .task {
-                    visibleCount = max(visibleCount, min(currentIndex + 1, viewModel.extractedFrames.count))
-                    await Task.yield()
-                    guard !Task.isCancelled else { return }
-                    if currentIndex > 0 { proxy.scrollTo(currentIndex, anchor: .center) }
-                }
-                .task(id: viewModel.extractedFrames.count) {
-                    if visibleCount > viewModel.extractedFrames.count {
-                        visibleCount = viewModel.extractedFrames.count
-                    }
-                    while visibleCount < viewModel.extractedFrames.count {
-                        guard !Task.isCancelled else { return }
-                        visibleCount = min(visibleCount + 8, viewModel.extractedFrames.count)
-                        do { try await Task.sleep(nanoseconds: 16_000_000) } catch { return }
-                    }
-                }
-            }
-        }
-    }
-
-    @ViewBuilder private var hoverOverlay: some View {
-        if viewModel.isExtractionComplete, let id = hoveredID, let rect = cellFrames[id],
-           let frame = viewModel.extractedFrames.first(where: { $0.id == id }) {
-            Image(nsImage: frame.thumbnail).resizable().aspectRatio(contentMode: .fit)
-                .frame(width: rect.width * 1.8, height: rect.height * 1.8)
-                .clipShape(RoundedRectangle(cornerRadius: 2))
-                .shadow(color: .black.opacity(0.45), radius: 12, x: 0, y: 6)
-                .offset(x: rect.midX - rect.width * 0.9, y: rect.midY - rect.height * 0.9)
-                .allowsHitTesting(false)
+            NativeGridBridge(frames: viewModel.extractedFrames, pickedIndices: Set(picks.keys),
+                zoom: storedZoom, complete: viewModel.isExtractionComplete, currentIndex: currentIndex,
+                revealOnMount: hasOpenedPreview,
+                onCopy: { index in
+                    guard !viewModel.isReextracting, viewModel.extractedFrames.indices.contains(index) else { return }
+                    copy(viewModel.extractedFrames[index])
+                },
+                onOpen: open, onFocus: { currentIndex = $0 }, onPick: { index in
+                    guard !viewModel.isReextracting, viewModel.extractedFrames.indices.contains(index) else { return }
+                    if picks[index] != nil { picks.removeValue(forKey: index) }
+                    else { picks[index] = viewModel.extractedFrames[index] }
+                })
         }
     }
 
     @ViewBuilder private var notice: some View {
-        if let message = toast ?? exporter.message ?? viewModel.errorBannerMessage {
-            HStack {
-                Text(message).font(.callout)
-                Button("Dismiss") { toast = nil; exporter.message = nil; viewModel.errorBannerMessage = nil }
-            }.padding().background(.regularMaterial).cornerRadius(8).padding(24)
+        if let message = viewModel.errorBannerMessage ?? toast ?? exporter.message {
+            MarkerNotice(message: message) {
+                toast = nil; exporter.message = nil; viewModel.errorBannerMessage = nil
+            }
         }
     }
 
     private func open(_ index: Int) {
-        guard viewModel.extractedFrames.indices.contains(index) else { return }
+        guard !viewModel.isReextracting, viewModel.extractedFrames.indices.contains(index) else { return }
         currentIndex = index
-        hoveredID = nil
+        hasOpenedPreview = true
         previewing = true
     }
 
+    private func copy(_ frame: Frame) {
+        guard !viewModel.isReextracting else { return }
+        toast = nil; viewModel.errorBannerMessage = nil
+        exporter.copy(videoURL: viewModel.selectedVideoURL, frame: frame)
+    }
     private func exportAll() {
+        guard !viewModel.isReextracting else { return }
         exporter.exportBatch(videoURL: viewModel.selectedVideoURL, frames: viewModel.extractedFrames, format: $format)
     }
     private func exportPicks() {
+        guard !viewModel.isReextracting else { return }
         let snapshot = picks
         exporter.exportBatch(videoURL: viewModel.selectedVideoURL, frames: sortedPicks, format: $format) {
             // Keep picks made or changed while the export was running.
             for (index, frame) in snapshot where picks[index] == frame { picks.removeValue(forKey: index) }
+        }
+    }
+    private func exportContactSheet() {
+        guard !viewModel.isReextracting else { return }
+        exporter.exportContactSheet(videoURL: viewModel.selectedVideoURL,
+            frames: picks.isEmpty ? viewModel.extractedFrames : sortedPicks, duration: viewModel.videoDuration)
+    }
+    private func changeDensity(_ density: ExtractionDensity) {
+        guard density != viewModel.extractionDensity, !viewModel.isReextracting, !exporter.isExporting else { return }
+        toast = nil; exporter.message = nil; viewModel.errorBannerMessage = nil
+        let snapshot = sortedPicks
+        densityTask = Task { @MainActor in
+            do {
+                let retained = try await viewModel.reextractFrames(density: density, picks: snapshot)
+                try Task.checkCancellation()
+                picks = Dictionary(uniqueKeysWithValues: retained.compactMap { frame in
+                    viewModel.extractedFrames.firstIndex(where: { $0.id == frame.id }).map { ($0, frame) }
+                })
+                currentIndex = 0
+                _ = viewModel.consumeTheatricalPicks()
+                _ = viewModel.consumePendingRestore()
+                toast = "Updated frames · \(picks.count) picks retained"
+                persist()
+            } catch is CancellationError { } catch {
+                viewModel.errorBannerMessage = "Could not update frames: \(error.localizedDescription)"
+            }
         }
     }
     private func persist() {
@@ -191,5 +180,35 @@ struct ResultsView: View {
             }
         }
         return true
+    }
+}
+
+private struct NativeGridBridge: NSViewRepresentable {
+    let frames: [Frame]
+    let pickedIndices: Set<Int>
+    let zoom: Double
+    let complete: Bool
+    let currentIndex: Int
+    let revealOnMount: Bool
+    let onCopy: (Int) -> Void
+    let onOpen: (Int) -> Void
+    let onFocus: (Int) -> Void
+    let onPick: (Int) -> Void
+
+    func makeNSView(context: Context) -> NativeResultsGrid {
+        let grid = NativeResultsGrid(frame: .zero)
+        grid.gold = NSColor(Theme.gold)
+        updateNSView(grid, context: context)
+        // Re-created after preview: Esc lands on the exact source frame.
+        if complete || revealOnMount || currentIndex > 0 { grid.reveal(currentIndex) }
+        return grid
+    }
+    func updateNSView(_ grid: NativeResultsGrid, context: Context) {
+        grid.onCopy = onCopy
+        grid.onOpen = onOpen
+        grid.onFocus = onFocus
+        grid.onPick = onPick
+        grid.update(frames: frames, picks: pickedIndices, zoom: zoom,
+                    extractionComplete: complete, focusedIndex: currentIndex)
     }
 }

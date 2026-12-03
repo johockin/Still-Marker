@@ -10,26 +10,61 @@ struct ResultsHeaderView: View {
     let onExportPicks: () -> Void
     let onExportAll: () -> Void
     let onCancelExport: () -> Void
+    var onDensity: (ExtractionDensity) -> Void = { _ in }
+    var onContactSheet: () -> Void = {}
 
     var body: some View {
-        HStack(spacing: 14) {
-            Button("‹ new video", action: viewModel.resetToUpload)
-            VStack(alignment: .leading, spacing: 3) {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 20) { identity; actions }
+            VStack(alignment: .leading, spacing: 14) {
+                identity
+                controls
+                exports
+            }
+        }
+        .buttonStyle(MarkerButtonStyle())
+        .font(.system(size: 15))
+        .foregroundStyle(Theme.text)
+        .padding(20)
+    }
+
+    private var identity: some View {
+        HStack(spacing: 16) {
+            Button(action: viewModel.resetToUpload) {
+                Label("New video", systemImage: "chevron.left")
+            }
+            VStack(alignment: .leading, spacing: 6) {
                 Text(viewModel.selectedVideoURL?.lastPathComponent ?? "Video")
+                    .font(.system(size: 16, weight: .medium))
                     .lineLimit(1).truncationMode(.middle)
                 ViewThatFits(in: .horizontal) {
                     Text(description + backendDescription)
                     Text(description)
-                }.font(.caption).foregroundStyle(Theme.textDim)
+                }.font(.system(size: 14)).foregroundStyle(Theme.textSecondary)
             }
-            Spacer(minLength: 4)
+            Spacer(minLength: 0)
+        }
+    }
+
+    private var actions: some View {
+        HStack(spacing: 10) { controls; exports }
+    }
+    private var controls: some View {
+        HStack(spacing: 10) {
             Button("−") { zoom = max(100, zoom - 40) }.disabled(zoom <= 100)
-                .help("Smaller thumbnails")
+                .help("Smaller thumbnails").accessibilityLabel("Smaller thumbnails")
             Button("+") { zoom = min(320, zoom + 40) }.disabled(zoom >= 320)
-                .help("Larger thumbnails")
+                .help("Larger thumbnails").accessibilityLabel("Larger thumbnails")
+            DensitySelector(selection: Binding(get: { viewModel.extractionDensity }, set: onDensity))
+                .disabled(!viewModel.isExtractionComplete || viewModel.isReextracting || isExporting)
             Picker("Format", selection: $format) {
                 ForEach(ExportFormat.allCases, id: \.self) { Text($0.rawValue).tag($0) }
-            }.labelsHidden().frame(width: 145)
+            }.labelsHidden().controlSize(.large).frame(width: 130)
+            if viewModel.isReextracting { ProgressView().controlSize(.small).help("Updating frames…") }
+        }.fixedSize(horizontal: true, vertical: false)
+    }
+    private var exports: some View {
+        HStack(spacing: 10) {
             if !viewModel.isExtractionComplete {
                 Button("Cancel", action: viewModel.cancelProcessing)
                     .keyboardShortcut(".", modifiers: .command)
@@ -37,14 +72,12 @@ struct ResultsHeaderView: View {
             if isExporting {
                 Button("Cancel export", action: onCancelExport)
             } else {
-                if pickCount > 0 { Button("export \(pickCount) picks", action: onExportPicks) }
-                Button("export all", action: onExportAll)
+                if pickCount > 0 { Button("Export \(pickCount) picks", action: onExportPicks) }
+                Button("Export all", action: onExportAll)
+                Button("Export contact sheet…", action: onContactSheet)
             }
-        }
-        .buttonStyle(.plain)
-        .font(.system(size: 13))
-        .foregroundStyle(Theme.textSecondary)
-        .padding(.horizontal, 20).padding(.vertical, 14)
+        }.disabled(viewModel.isReextracting)
+         .fixedSize(horizontal: true, vertical: false)
     }
 
     private var backendDescription: String {

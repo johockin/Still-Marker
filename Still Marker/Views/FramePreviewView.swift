@@ -10,6 +10,7 @@ struct FramePreviewView: View {
     let onExportAll: () -> Void
     let onExport: (Frame) -> Void
     let onMessage: (String) -> Void
+    var onCopy: (Frame) -> Void = { _ in }
     @State private var refinedTimestamp: Double?
     @State private var refinedFrame: Frame?
     @State private var isRefining = false
@@ -25,6 +26,7 @@ struct FramePreviewView: View {
         VStack(spacing: 0) {
             FramePreviewHeader(currentFrameIndex: currentIndex, totalFrames: viewModel.extractedFrames.count,
                 onBack: onBack, onExportAll: onExportAll)
+                .disabled(viewModel.isReextracting)
             if let frame = refinedFrame ?? sourceFrame {
                 Spacer()
                 FrameNavigationView(frame: frame, isRefining: isRefining, currentFrameIndex: currentIndex,
@@ -36,6 +38,7 @@ struct FramePreviewView: View {
                     isPicked: picks[currentIndex] != nil, videoDuration: viewModel.videoDuration,
                     currentGear: gear, onNudge: refineByAmount, onCycleGear: { gear = gear.next() },
                     onPick: togglePick, onExport: { onExport(frame) })
+                    .disabled(viewModel.isReextracting)
             }
         }
         .background(keyboard)
@@ -51,7 +54,10 @@ struct FramePreviewView: View {
             onShiftRightArrow: { refineByAmount(gear.shiftTightAmount) },
             onUpArrow: { refineByAmount(-gear.wideAmount) },
             onDownArrow: { refineByAmount(gear.wideAmount) },
-            onEscape: onBack, onPick: togglePick)
+            onEscape: onBack, onPick: togglePick, onCopy: {
+                guard !viewModel.isReextracting, !isRefining, let frame = refinedFrame ?? sourceFrame else { return }
+                onCopy(frame)
+            })
     }
 
     private func select(_ index: Int) {
@@ -106,6 +112,7 @@ struct FramePreviewView: View {
     }
 
     private func togglePick() {
+        guard !viewModel.isReextracting else { return }
         guard !isRefining else {
             onMessage("Refining frame...")
             return

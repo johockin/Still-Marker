@@ -6,10 +6,14 @@ public enum AppState: Equatable, Sendable { case upload, processing, results }
 
 @MainActor
 public final class AppViewModel: ObservableObject {
+    @Published public var theater = TheaterState()
+    public private(set) var extractionStartedAt = Date()
     @Published public var state: AppState = .upload
     @Published public var selectedVideoURL: URL?
     @Published public var extractedFrames: [Frame] = []
     @Published public var videoDuration = 0.0
+    @Published public var extractionDensity: ExtractionDensity = .auto
+    @Published public private(set) var isReextracting = false
     @Published public var extractionInterval = 0.0
     @Published public var processingProgress = 0.0
     @Published public var processingMessage = ""
@@ -26,6 +30,7 @@ public final class AppViewModel: ObservableObject {
 
     private let processor: any VideoProcessing
     private let tempStore: TempFrameStore
+    private var reextractionTask: Task<ExtractionResult, Error>?
     private var processingTask: Task<Void, Never>?
     private var securityScopedURL: URL?
     private var cachedBookmark: Data?
@@ -55,6 +60,26 @@ public final class AppViewModel: ObservableObject {
         self.tempStore = tempStore
     }
 
+    /// Old-identity bookmarks may be stale or denied. Keep the record for re-picking.
+    public func restoreSession(resolve: (Data) throws -> URL? = { data in
+        var stale = false
+        let url = try URL(resolvingBookmarkData: data, options: [.withSecurityScope, .withoutUI],
+                          relativeTo: nil, bookmarkDataIsStale: &stale)
+        return stale ? nil : url
+    }) {
+        guard let saved = sessionStore.load() else { return }
+        if let bookmark = saved.videoBookmark,
+           let url = try? resolve(bookmark) {
+            var located = saved
+            located.videoPath = url.path
+            sessionStore.save(located)
+            startProcessing(videoURL: url, isSecurityScoped: true)
+        } else {
+            pendingRestore = saved
+            bannerMessage = "Deadpan kept your picks. Choose \(URL(fileURLWithPath: saved.videoPath).lastPathComponent) again to restore them."
+        }
+    }
+
     /// For picker URLs, acquires security scope and retains it through preview/export.
     /// Only a successful acquisition is balanced during cleanup.
     public func startProcessing(videoURL: URL, isSecurityScoped: Bool = false) {
@@ -65,14 +90,17 @@ public final class AppViewModel: ObservableObject {
             securityScopedURL = videoURL
         }
         let generation = activeGeneration
+        let density = extractionDensity
         do {
             let directory = try tempStore.makeSessionDirectory()
             activeSessionDirectory = directory
             state = .processing
+            extractionStartedAt = Date()
             processingMessage = "Analyzing video..."
             if let saved = sessionStore.load(), saved.videoPath == videoURL.path {
                 pendingRestore = saved
-                cachedBookmark = saved.videoBookmark
+                cachedBookmark = (try? videoURL.bookmarkData(options: .withSecurityScope,
+                    includingResourceValuesForKeys: nil, relativeTo: nil)) ?? saved.videoBookmark
                 cachedBookmarkPath = videoURL.path
             } else {
                 cachedBookmark = try? videoURL.bookmarkData(options: .withSecurityScope, includingResourceValuesForKeys: nil, relativeTo: nil)
@@ -82,13 +110,71 @@ public final class AppViewModel: ObservableObject {
             }
             processingTask = Task { [weak self] in
                 guard let self else { return }
-                await self.processVideo(videoURL, directory: directory, generation: generation)
+                await self.processVideo(videoURL, directory: directory, generation: generation, density: density)
             }
         } catch {
             releaseSecurityScope()
             state = .upload
             errorBannerMessage = error.localizedDescription
         }
+    }
+
+    /// Atomically replace the current grid. The caller supplies its current (possibly
+    /// nudged) picks and replaces them with the returned picks. Failure keeps old results.
+    public func reextractFrames(density: ExtractionDensity, picks: [Frame]) async throws -> [Frame] {
+        guard isExtractionComplete, !isReextracting, let url = selectedVideoURL else {
+            throw VideoProcessingError.frameExtractionFailed("No completed extraction available")
+        }
+        let directory = try tempStore.makeSessionDirectory()
+        let generation = activeGeneration
+        let oldDirectory = activeSessionDirectory
+        isReextracting = true
+        let task = Task { [processor] in
+            try await processor.extractFrames(from: url, offset: 0, density: density,
+                sessionDirectory: directory, onFrame: nil, progressCallback: { _, _ in })
+        }
+        reextractionTask = task
+        var committed = false
+        defer {
+            if !committed { tempStore.cleanupSessionDirectory(directory) }
+            if generation == activeGeneration {
+                isReextracting = false
+                reextractionTask = nil
+            }
+        }
+        let result = try await withTaskCancellationHandler {
+            try await task.value
+        } onCancel: { task.cancel() }
+        guard isCurrent(generation) else { throw CancellationError() }
+        guard !result.frames.isEmpty else { throw VideoProcessingError.noFramesExtracted }
+        var used = Set<Int>()
+        var retained: [Frame] = []
+        for pick in picks where pick.timestamp.isFinite {
+            let nearest = result.frames.indices.filter {
+                result.frames[$0].timestamp.isFinite && abs(result.frames[$0].timestamp - pick.timestamp) <= 0.5
+            }.min { abs(result.frames[$0].timestamp - pick.timestamp) < abs(result.frames[$1].timestamp - pick.timestamp) }
+            if let index = nearest, used.insert(index).inserted {
+                let source = result.frames[index]
+                retained.append(Frame(id: source.id, timestamp: pick.timestamp,
+                                      thumbnail: source.thumbnail, fullImageURL: source.fullImageURL))
+            }
+        }
+        extractedFrames = result.frames
+        activeSessionDirectory = directory
+        extractionDensity = density
+        extractionInterval = density.interval(forDuration: videoDuration)
+        skippedFrameCount = result.skippedCount
+        lastBackendUsed = result.backend
+        theatricalPicks = retained
+        let saved = sessionStore.load()
+        persistSession(pickTimestamps: retained.map(\.timestamp), pickSourceIndices: retained.map { pick in
+            result.frames.firstIndex(where: { $0.id == pick.id }) ?? -1
+        }, viewMode: saved?.lastViewMode ?? "grid", frameIndex: 0,
+           format: saved?.selectedExportFormat ?? ExportFormat.png.rawValue)
+        pendingRestore = sessionStore.load()
+        committed = true
+        if let oldDirectory { tempStore.cleanupSessionDirectory(oldDirectory) }
+        return retained
     }
 
     public func cancelProcessing() {
@@ -107,6 +193,9 @@ public final class AppViewModel: ObservableObject {
 
     private func stopActiveWork() {
         activeGeneration &+= 1
+        reextractionTask?.cancel()
+        reextractionTask = nil
+        isReextracting = false
         processingTask?.cancel()
         processingTask = nil
         if let directory = activeSessionDirectory { tempStore.cleanupSessionDirectory(directory) }
@@ -131,6 +220,7 @@ public final class AppViewModel: ObservableObject {
         processingMessage = ""
         pendingRestore = nil
         theatricalPicks = []
+        theater = TheaterState()
         isExtractionComplete = false
         skippedFrameCount = 0
         lastBackendUsed = nil
@@ -142,7 +232,7 @@ public final class AppViewModel: ObservableObject {
         generation == activeGeneration && !Task.isCancelled
     }
 
-    private func processVideo(_ url: URL, directory: URL, generation: UInt64) async {
+    private func processVideo(_ url: URL, directory: URL, generation: UInt64, density: ExtractionDensity) async {
         // A cancelled decoder may finish a write after immediate cleanup. Sweep its own
         // directory once more when it unwinds, never the newer generation's directory.
         defer {
@@ -157,16 +247,17 @@ public final class AppViewModel: ObservableObject {
                 throw VideoProcessingError.invalidDuration(url.lastPathComponent)
             }
             videoDuration = duration
-            extractionInterval = processor.adaptiveInterval(forDuration: duration)
+            extractionInterval = density.interval(forDuration: duration)
             let progressThrottle = ProgressThrottle()
             let result = try await processor.extractFrames(
-                from: url, offset: 0, sessionDirectory: directory,
+                from: url, offset: 0, density: density, sessionDirectory: directory,
                 onFrame: { [weak self] frame in
                     guard !Task.isCancelled else { return }
                     Task { @MainActor [weak self] in
                         guard let self, self.isCurrent(generation), !self.isExtractionComplete else { return }
                         if !self.extractedFrames.contains(where: { $0.id == frame.id }) {
                             self.extractedFrames.append(frame)
+                            self.theater.update(frameCount: self.extractedFrames.count)
                         }
                     }
                 }, progressCallback: { [weak self] progress, message in
@@ -184,6 +275,8 @@ public final class AppViewModel: ObservableObject {
             lastBackendUsed = result.backend
             processingProgress = 1
             isExtractionComplete = true
+            theater.update(frameCount: extractedFrames.count, complete: true)
+            if theater.shouldSettleIntoGrid { state = .results }
             processingTask = nil
         } catch {
             guard isCurrent(generation) else { return }
@@ -194,7 +287,17 @@ public final class AppViewModel: ObservableObject {
             stopActiveWork()
             clearPresentation()
             errorBannerMessage = error.localizedDescription
+            if let saved = sessionStore.load(), saved.videoPath == url.path {
+                pendingRestore = saved
+                errorBannerMessage = "Deadpan could not reopen this video. Choose \(url.lastPathComponent) again; your picks are kept. \(error.localizedDescription)"
+            }
         }
+    }
+
+    public func advanceTheater() {
+        guard state == .processing else { return }
+        theater.tick()
+        if theater.shouldSettleIntoGrid { state = .results }
     }
 
     public func persistSession(pickTimestamps: [Double], pickSourceIndices: [Int], viewMode: String,
@@ -226,9 +329,16 @@ public final class AppViewModel: ObservableObject {
     public func addTheatricalPick(_ frame: Frame) {
         guard !theatricalPicks.contains(where: { abs($0.timestamp - frame.timestamp) < 0.01 }) else { return }
         theatricalPicks.append(frame)
-        persistSession(pickTimestamps: theatricalPicks.map(\.timestamp),
-                       pickSourceIndices: theatricalPicks.map { pick in
-                           extractedFrames.firstIndex(where: { abs($0.timestamp - pick.timestamp) < 0.01 }) ?? -1
-                       }, viewMode: "grid", frameIndex: 0, format: ExportFormat.png.rawValue)
+        // A theater pick must not erase picks or export preferences queued for restore.
+        let saved = pendingRestore
+        var timestamps = saved?.pickTimestamps ?? []
+        var indices = saved?.pickSourceIndices ?? []
+        for pick in theatricalPicks where !timestamps.contains(where: { abs($0 - pick.timestamp) < 0.01 }) {
+            timestamps.append(pick.timestamp)
+            indices.append(extractedFrames.firstIndex(where: { abs($0.timestamp - pick.timestamp) < 0.01 }) ?? -1)
+        }
+        persistSession(pickTimestamps: timestamps, pickSourceIndices: indices,
+                       viewMode: "grid", frameIndex: 0,
+                       format: saved?.selectedExportFormat ?? ExportFormat.png.rawValue)
     }
 }

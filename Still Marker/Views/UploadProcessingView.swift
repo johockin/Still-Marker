@@ -76,7 +76,7 @@ struct EyeView: View {
             ))
             context.fill(catchPath, with: .color(strokeBase.opacity(0.3)))
         }
-        .frame(width: 160, height: 80)
+        .frame(width: 200, height: 100)
         .animation(.easeOut(duration: 0.4), value: isDragOver)
     }
 }
@@ -130,16 +130,15 @@ struct UploadProcessingView: View {
                 processingView
             }
         }
+        .overlay(alignment: .topTrailing) {
+            if viewModel.state == .upload { DensitySelector(selection: $viewModel.extractionDensity).padding(24) }
+        }
         .overlay(alignment: .top) {
             if let message = viewModel.errorBannerMessage ?? viewModel.bannerMessage {
-                HStack {
-                    Text(message).font(.callout)
-                    Button("Dismiss") {
-                        viewModel.errorBannerMessage = nil
-                        viewModel.bannerMessage = nil
-                    }
+                MarkerNotice(message: message) {
+                    viewModel.errorBannerMessage = nil
+                    viewModel.bannerMessage = nil
                 }
-                .padding().background(.regularMaterial).cornerRadius(8).padding()
             }
         }
         .onDrop(of: [.fileURL], isTargeted: $isDragOver) { providers in
@@ -166,27 +165,34 @@ struct UploadProcessingView: View {
                 }
 
                 Spacer()
-                    .frame(height: 32)
+                    .frame(height: 40)
 
-                Text("Show me what you saw")
-                    .font(.system(size: 26, weight: .medium))
+                Text("Deadpan")
+                    .font(.system(size: 32, weight: .medium))
                     .foregroundStyle(Theme.text)
+
+                Text("Pull unblinking stills from any video.")
+                    .font(.system(size: 16))
+                    .foregroundStyle(Theme.textSecondary)
+                    .padding(.top, 12)
 
                 Spacer()
 
                 HStack(spacing: 6) {
                     Image(systemName: "lock.shield")
-                        .font(.system(size: 13))
-                        .foregroundStyle(Theme.textDim)
+                        .font(.system(size: 14))
+                        .foregroundStyle(Theme.textSecondary)
                     Text("All processing happens locally — nothing leaves your Mac")
-                        .font(.system(size: 13))
-                        .foregroundStyle(Theme.textDim)
+                        .font(.system(size: 14))
+                        .foregroundStyle(Theme.textSecondary)
                 }
-                .padding(.bottom, 24)
+                .padding(.bottom, 32)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .buttonStyle(PlainButtonStyle())
+        .accessibilityLabel("Choose a video")
+        .help("Drop a video here or click to browse")
     }
 
     private var processingView: some View {
@@ -207,17 +213,18 @@ struct UploadProcessingView: View {
 
             VStack(spacing: 12) {
                 Text(viewModel.processingMessage)
-                    .font(.system(size: 14, weight: .regular))
-                    .foregroundStyle(Theme.textDim)
+                    .font(.system(size: 16, weight: .regular))
+                    .foregroundStyle(Theme.textSecondary)
 
                 if let videoURL = viewModel.selectedVideoURL {
                     Text(videoURL.lastPathComponent)
-                        .font(.caption)
-                        .foregroundStyle(Theme.textGhost)
+                        .font(.system(size: 14))
+                        .foregroundStyle(Theme.textSecondary)
                 }
             }
 
             Button("Cancel", action: viewModel.cancelProcessing)
+                .buttonStyle(MarkerButtonStyle())
                 .keyboardShortcut(".", modifiers: .command)
             Spacer()
         }

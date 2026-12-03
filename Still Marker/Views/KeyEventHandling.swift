@@ -19,6 +19,9 @@ struct KeyEventHandlingView: NSViewRepresentable {
     let onDownArrow: () -> Void
     let onEscape: () -> Void
     let onPick: () -> Void
+    var onCopy: (() -> Void)? = nil
+    var onSpace: (() -> Void)? = nil
+    var onReturn: (() -> Void)? = nil
 
     func makeNSView(context: Context) -> KeyCaptureView {
         let view = KeyCaptureView()
@@ -30,6 +33,9 @@ struct KeyEventHandlingView: NSViewRepresentable {
         view.onDownArrow = onDownArrow
         view.onEscape = onEscape
         view.onPick = onPick
+        view.onCopy = onCopy
+        view.onSpace = onSpace
+        view.onReturn = onReturn
         return view
     }
 
@@ -42,6 +48,9 @@ struct KeyEventHandlingView: NSViewRepresentable {
         nsView.onDownArrow = onDownArrow
         nsView.onEscape = onEscape
         nsView.onPick = onPick
+        nsView.onCopy = onCopy
+        nsView.onSpace = onSpace
+        nsView.onReturn = onReturn
     }
 }
 
@@ -54,6 +63,9 @@ class KeyCaptureView: NSView {
     var onDownArrow: (() -> Void)?
     var onEscape: (() -> Void)?
     var onPick: (() -> Void)?
+    var onCopy: (() -> Void)?
+    var onSpace: (() -> Void)?
+    var onReturn: (() -> Void)?
 
     override var acceptsFirstResponder: Bool { true }
     override var canBecomeKeyView: Bool { true }
@@ -68,6 +80,17 @@ class KeyCaptureView: NSView {
     override func mouseDown(with event: NSEvent) {
         window?.makeFirstResponder(self)
         super.mouseDown(with: event)
+    }
+
+    @objc func copy(_ sender: Any?) { onCopy?() }
+
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        if event.charactersIgnoringModifiers == "c", event.modifierFlags.intersection([.command, .control, .option, .shift]) == .command,
+           window?.firstResponder === self, onCopy != nil {
+            copy(nil)
+            return true
+        }
+        return super.performKeyEquivalent(with: event)
     }
 
     override func keyDown(with event: NSEvent) {
@@ -93,7 +116,10 @@ class KeyCaptureView: NSView {
         case 53: // Escape
             onEscape?()
         case 49: // Space bar
-            onPick?()
+            guard !event.isARepeat else { return }
+            (onSpace ?? onPick)?()
+        case 36, 76: // Return / keypad Enter
+            if let onReturn { onReturn() } else { super.keyDown(with: event) }
         case 35: // P key
             onPick?()
         default:

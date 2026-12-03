@@ -1,35 +1,19 @@
-# Still Marker
+# Deadpan
 
-A native Mac app for filmmakers to extract high-quality still images from video files.
+Pull unblinking stills from any video.
 
-## Quick Start
+A native macOS app for filmmakers: browse, nudge and pick frames from video, then export lossless 4K to 8K PNG or TIFF stills at the source resolution. Supports ProRes, MKV and MXF, with AVFoundation and bundled FFmpeg for broad format coverage.
 
-1. **Build and Run in Xcode:**
-   - Open "Still Marker.xcodeproj" in Xcode
-   - Build and run (⌘R)
-   - Drag and drop a video file or click to browse
+Originally called Still Marker, in tribute to Chris Marker and *La Jetée*, his film told through still photographs. That inspiration remains.
 
-2. **Features:**
-   - Extract frames at 3-second intervals
-   - High-quality JPEG output (95% quality)
-   - "Shift +1s" feature to re-extract with offset
-   - Frame refinement with `<< < > >>` controls (±0.5s and ±1 frame)
-   - Export individual frames or all at once with format selection
-   - Keyboard navigation (arrow keys, ESC) and click-to-zoom
-   - Toast notifications for export feedback
-   - Beautiful cinematic minimal interface
+## Use
 
-## Tech Stack
+Drop a video or click to browse. Choose extraction density, pick frames in the grid or theater, refine the exact frame, and export stills or a contact sheet. All processing stays on your Mac.
 
-- **Language**: Swift + SwiftUI
-- **Target**: macOS 12+ (Monterey)
-- **Video Processing**: Bundled FFmpeg binary
-- **Architecture**: Native Mac app with local processing
-
-## Privacy
-
-All processing happens locally on your Mac. Your videos never leave your computer.
+On first launch, Deadpan copies the old Still Marker session folder and imports unset preferences. The old container remains untouched. If the old video bookmark cannot be used, choose the same video again to restore saved picks.
 
 ## Development
 
-For complete project context, architecture decisions, and development workflow, see [PROJECT_SPEC.md](./PROJECT_SPEC.md).
+Open `Still Marker.xcodeproj` and build the `Still Marker` scheme (macOS 13+). The product is `Deadpan.app`, bundle identifier `com.johnnyhockin.deadpan`. Internal project and package names remain unchanged.
+
+[Feedback and issues](https://github.com/johockin/Still-Marker/issues) · [Project context](PROJECT_SPEC.md)

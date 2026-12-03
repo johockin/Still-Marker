@@ -11,18 +11,22 @@ import StillMarkerCore
 
 @main
 struct StillMarkerApp: App {
-    @StateObject private var viewModel = AppViewModel()
+    @StateObject private var viewModel: AppViewModel
 
     init() {
         TempFrameStore.shared.sweepStaleSessions()
+        let model = AppViewModel()
+        model.restoreSession()
+        _viewModel = StateObject(wrappedValue: model)
     }
 
     var body: some Scene {
-        WindowGroup {
+        WindowGroup("Deadpan") {
             ContentView(viewModel: viewModel)
+                .background(WindowFramePersistence())
                 .onAppear {
                     applyStoredAppearance()
-                    setDefaultWindowSize()
+
                 }
                 // Finder "Open With" -> Still Marker delivers the URL here. Routes
                 // through startProcessing which cancels any in-flight extraction so
@@ -37,6 +41,14 @@ struct StillMarkerApp: App {
         .windowStyle(.hiddenTitleBar)
         .windowToolbarStyle(.unified)
         .commands {
+            CommandGroup(replacing: .appInfo) {
+                Button("About Deadpan") {
+                    NSApplication.shared.orderFrontStandardAboutPanel(options: [
+                        .applicationName: "Deadpan",
+                        .credits: NSAttributedString(string: "Pull unblinking stills from any video.\n\nOriginally Still Marker, in tribute to Chris Marker and La Jetée.")
+                    ])
+                }
+            }
             CommandGroup(replacing: .newItem) {
                 // Remove default "New" menu item
             }
@@ -54,24 +66,4 @@ struct StillMarkerApp: App {
         }
     }
 
-    private func setDefaultWindowSize() {
-        guard let screen = NSScreen.main else { return }
-        let screenSize = screen.visibleFrame.size
-
-        let windowWidth = screenSize.width * 0.85
-        let windowHeight = screenSize.height * 0.85
-
-        if let window = NSApplication.shared.windows.first {
-            let newFrame = NSRect(
-                x: (screenSize.width - windowWidth) / 2 + screen.visibleFrame.origin.x,
-                y: (screenSize.height - windowHeight) / 2 + screen.visibleFrame.origin.y,
-                width: windowWidth,
-                height: windowHeight
-            )
-            window.setFrame(newFrame, display: true, animate: false)
-
-            window.minSize = NSSize(width: 800, height: 600)
-            window.backgroundColor = .windowBackgroundColor
-        }
-    }
 }
