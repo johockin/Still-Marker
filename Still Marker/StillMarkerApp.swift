@@ -7,10 +7,15 @@
 
 import SwiftUI
 import AppKit
+import StillMarkerCore
 
 @main
 struct StillMarkerApp: App {
     @StateObject private var viewModel = AppViewModel()
+
+    init() {
+        TempFrameStore.shared.sweepStaleSessions()
+    }
 
     var body: some Scene {
         WindowGroup {
@@ -22,6 +27,9 @@ struct StillMarkerApp: App {
                 // Finder "Open With" -> Still Marker delivers the URL here. Routes
                 // through startProcessing which cancels any in-flight extraction so
                 // we don't end up loading two videos in parallel.
+                .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in
+                    viewModel.cleanupTempFiles()
+                }
                 .onOpenURL { url in
                     viewModel.startProcessing(videoURL: url)
                 }

@@ -6,6 +6,7 @@
 //
 
 import SwiftUI
+import StillMarkerCore
 
 // MARK: - Nudge Gear System (2 gears)
 
@@ -165,14 +166,14 @@ struct FrameControlsView: View {
                     icon: "chevron.left.2",
                     label: currentGear.wideLabel,
                     action: { onNudge(-currentGear.wideAmount) },
-                    isDisabled: isRefining || isAtStart
+                    isDisabled: isAtStart
                 )
 
                 NudgeButton(
                     icon: "chevron.left",
                     label: currentGear.tightLabel,
                     action: { onNudge(-currentGear.tightAmount) },
-                    isDisabled: isRefining || isAtStart
+                    isDisabled: isAtStart
                 )
 
                 // Timecode + gear toggle
@@ -192,14 +193,14 @@ struct FrameControlsView: View {
                     icon: "chevron.right",
                     label: currentGear.tightLabel,
                     action: { onNudge(currentGear.tightAmount) },
-                    isDisabled: isRefining || isAtEnd
+                    isDisabled: isAtEnd
                 )
 
                 NudgeButton(
                     icon: "chevron.right.2",
                     label: currentGear.wideLabel,
                     action: { onNudge(currentGear.wideAmount) },
-                    isDisabled: isRefining || isAtEnd
+                    isDisabled: isAtEnd
                 )
             }
 
