@@ -11,6 +11,7 @@ private actor ControlledProcessor: VideoProcessing {
     }
     private var requests: [URL: Request] = [:]
     private var duration: Double = 8
+    private(set) var lastDensity: ExtractionDensity?
     func setDuration(_ value: Double) { duration = value }
     nonisolated func adaptiveInterval(forDuration duration: Double) -> Double { 1 }
     func getVideoDuration(videoURL: URL) async throws -> Double { duration }
@@ -18,10 +19,11 @@ private actor ControlledProcessor: VideoProcessing {
     func extractSingleFrame(from videoURL: URL, at timestamp: Double) async throws -> NSImage {
         NSImage(size: NSSize(width: 1, height: 1))
     }
-    func extractFrames(from videoURL: URL, offset: Double, sessionDirectory: URL,
+    func extractFrames(from videoURL: URL, offset: Double, density: ExtractionDensity, sessionDirectory: URL,
                        onFrame: (@Sendable (Frame) -> Void)?,
                        progressCallback: @escaping @Sendable (Double, String) -> Void) async throws -> ExtractionResult {
-        try await withCheckedThrowingContinuation { continuation in
+        lastDensity = density
+        return try await withCheckedThrowingContinuation { continuation in
             requests[videoURL] = Request(onFrame: onFrame, progress: progressCallback,
                                         continuation: continuation, directory: sessionDirectory)
         }
@@ -209,6 +211,114 @@ final class AppViewModelTests: XCTestCase {
         XCTAssertEqual(model.selectedVideoURL, b)
         XCTAssertEqual(model.skippedFrameCount, 1)
         XCTAssertNil(model.errorBannerMessage)
+    }
+
+    func testReextractRetainsBoundaryPicksAndExactNudges() async throws {
+        let (root, processor, store, model) = try fixture()
+        defer { model.cleanupTempFiles(); try? FileManager.default.removeItem(at: root) }
+        let url = root.appendingPathComponent("a.mov")
+        model.extractionDensity = .twoSeconds
+        model.startProcessing(videoURL: url)
+        try await waitForRequest(url, processor: processor)
+        let initialDensity = await processor.lastDensity
+        XCTAssertEqual(initialDensity, .twoSeconds)
+        await processor.finish(url, frames: [frame(0), frame(2), frame(4)])
+        try await settle { model.isExtractionComplete }
+        let oldDirectory = try XCTUnwrap(model.activeSessionDirectory)
+        let oldFrames = model.extractedFrames
+        let task = Task { try await model.reextractFrames(density: .threeSeconds,
+            picks: [frame(0.5), frame(0.25), frame(2.5), frame(6.501), frame(.nan)]) }
+        try await waitForRequest(url, processor: processor)
+        XCTAssertTrue(model.isReextracting)
+        XCTAssertEqual(model.extractedFrames, oldFrames)
+        let replacements = [frame(0), frame(3), frame(6)]
+        await processor.finish(url, frames: replacements, skipped: 1)
+        let picks = try await task.value
+        XCTAssertEqual(picks.map(\.timestamp), [0.5, 2.5])
+        XCTAssertEqual(picks.map(\.id), Array(replacements.prefix(2)).map(\.id))
+        XCTAssertEqual(model.extractedFrames, replacements)
+        XCTAssertEqual(model.extractionDensity, .threeSeconds)
+        XCTAssertEqual(model.extractionInterval, 3)
+        XCTAssertEqual(model.skippedFrameCount, 1)
+        XCTAssertFalse(model.isReextracting)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: oldDirectory.path))
+        XCTAssertEqual(store.load()?.pickTimestamps, [0.5, 2.5])
+        XCTAssertEqual(store.load()?.pickSourceIndices, [0, 1])
+    }
+
+    func testFailedReextractKeepsOldResultsAndSession() async throws {
+        let (root, processor, store, model) = try fixture()
+        defer { model.cleanupTempFiles(); try? FileManager.default.removeItem(at: root) }
+        let url = root.appendingPathComponent("a.mov")
+        model.startProcessing(videoURL: url)
+        try await waitForRequest(url, processor: processor)
+        await processor.finish(url, frames: [frame(0)])
+        try await settle { model.isExtractionComplete }
+        let oldFrames = model.extractedFrames
+        let oldDirectory = model.activeSessionDirectory
+        let oldSession = store.load()
+        let task = Task { try await model.reextractFrames(density: .fiveSeconds, picks: oldFrames) }
+        try await waitForRequest(url, processor: processor)
+        await processor.fail(url)
+        do { _ = try await task.value; XCTFail("Expected failure") } catch {}
+        XCTAssertEqual(model.extractedFrames, oldFrames)
+        XCTAssertEqual(model.activeSessionDirectory, oldDirectory)
+        XCTAssertEqual(model.extractionDensity, .auto)
+        XCTAssertEqual(store.load(), oldSession)
+        XCTAssertTrue(model.isExtractionComplete)
+        XCTAssertFalse(model.isReextracting)
+    }
+
+    func testResetRejectsLateReextractCompletion() async throws {
+        let (root, processor, _, model) = try fixture()
+        defer { model.cleanupTempFiles(); try? FileManager.default.removeItem(at: root) }
+        let url = root.appendingPathComponent("a.mov")
+        model.startProcessing(videoURL: url)
+        try await waitForRequest(url, processor: processor)
+        await processor.finish(url, frames: [frame(0)])
+        try await settle { model.isExtractionComplete }
+        let task = Task { try await model.reextractFrames(density: .fiveSeconds, picks: []) }
+        try await waitForRequest(url, processor: processor)
+        model.resetToUpload()
+        await processor.finish(url, frames: [frame(5)])
+        do { _ = try await task.value; XCTFail("Expected cancellation") }
+        catch { XCTAssertTrue(error is CancellationError) }
+        XCTAssertTrue(model.extractedFrames.isEmpty)
+        XCTAssertNil(model.activeSessionDirectory)
+        XCTAssertEqual(model.state, .upload)
+    }
+
+    func testCallerCancellationKeepsResultsAndCleansReplacementDirectory() async throws {
+        let (root, processor, _, model) = try fixture()
+        defer { model.cleanupTempFiles(); try? FileManager.default.removeItem(at: root) }
+        let url = root.appendingPathComponent("a.mov")
+        model.startProcessing(videoURL: url)
+        try await waitForRequest(url, processor: processor)
+        await processor.finish(url, frames: [frame(0)])
+        try await settle { model.isExtractionComplete }
+        let oldFrames = model.extractedFrames
+        let task = Task { try await model.reextractFrames(density: .tenSeconds, picks: oldFrames) }
+        try await waitForRequest(url, processor: processor)
+        task.cancel()
+        // A decoder that ignores cancellation must still never publish its result.
+        await processor.finish(url, frames: [frame(10)])
+        do { _ = try await task.value; XCTFail("Expected cancellation") }
+        catch { XCTAssertTrue(error is CancellationError) }
+        XCTAssertEqual(model.extractedFrames, oldFrames)
+        XCTAssertFalse(model.isReextracting)
+        let directories = try FileManager.default.contentsOfDirectory(
+            at: root.appendingPathComponent("StillMarker"), includingPropertiesForKeys: nil)
+        XCTAssertEqual(directories.count, 1)
+        XCTAssertEqual(directories.first?.resolvingSymlinksInPath(), model.activeSessionDirectory?.resolvingSymlinksInPath())
+    }
+
+    func testReextractRequiresCompletedExtraction() async throws {
+        let (root, _, _, model) = try fixture()
+        defer { model.cleanupTempFiles(); try? FileManager.default.removeItem(at: root) }
+        do { _ = try await model.reextractFrames(density: .oneSecond, picks: []); XCTFail("Expected failure") }
+        catch { XCTAssertTrue(error is VideoProcessingError) }
+        XCTAssertFalse(model.isReextracting)
+        XCTAssertNil(model.activeSessionDirectory)
     }
 
 }

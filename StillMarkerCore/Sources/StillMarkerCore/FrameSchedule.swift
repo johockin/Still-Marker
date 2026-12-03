@@ -1,5 +1,14 @@
 import Foundation
 
+/// Fixed densities keep the existing 600-frame safety cap.
+public enum ExtractionDensity: Int, CaseIterable, Codable, Sendable {
+    case auto = 0, oneSecond = 1, twoSeconds = 2, threeSeconds = 3, fiveSeconds = 5, tenSeconds = 10
+
+    public func interval(forDuration duration: Double) -> Double {
+        self == .auto ? FrameSchedule.adaptiveInterval(forDuration: duration) : Double(rawValue)
+    }
+}
+
 public enum FrameSchedule {
     public static func adaptiveInterval(forDuration duration: Double) -> Double {
         switch duration {

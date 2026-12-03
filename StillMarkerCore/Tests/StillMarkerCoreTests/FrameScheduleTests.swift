@@ -8,6 +8,17 @@ final class FrameScheduleTests: XCTestCase {
             XCTAssertEqual(FrameSchedule.adaptiveInterval(forDuration: duration), interval)
         }
     }
+    func testDensityChoicesAndSchedules() throws {
+        XCTAssertEqual(ExtractionDensity.allCases.map(\.rawValue), [0, 1, 2, 3, 5, 10])
+        for density in ExtractionDensity.allCases {
+            let interval = density.interval(forDuration: 301)
+            XCTAssertEqual(interval, density == .auto ? 5 : Double(density.rawValue))
+            XCTAssertEqual(FrameSchedule.timestamps(duration: 21, offset: 0.25, interval: interval),
+                           stride(from: 0.25, to: 21.0, by: interval).map { $0 })
+            XCTAssertEqual(try JSONDecoder().decode(ExtractionDensity.self,
+                from: JSONEncoder().encode(density)), density)
+        }
+    }
     func testInvalidInputs() {
         for duration in [0, -5, Double.nan, .infinity, -.infinity] {
             XCTAssertEqual(FrameSchedule.timestamps(duration: duration), [])

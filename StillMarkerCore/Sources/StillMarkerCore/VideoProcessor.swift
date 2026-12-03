@@ -34,20 +34,20 @@ public actor VideoProcessor: VideoProcessing {
             try Task.checkCancellation(); remember(.ffmpeg, for: videoURL, epoch: epoch); return duration
         }
     }
-    public func extractFrames(from videoURL: URL, offset: Double = 0, sessionDirectory: URL,
+    public func extractFrames(from videoURL: URL, offset: Double = 0, density: ExtractionDensity = .auto, sessionDirectory: URL,
                               onFrame: (@Sendable (Frame) -> Void)? = nil,
                               progressCallback: @escaping @Sendable (Double, String) -> Void) async throws -> ExtractionResult {
         try Task.checkCancellation()
         let epoch = cacheEpoch
         if backendForURL[videoURL] == .ffmpeg {
-            return try await fallback.extractFrames(from: videoURL, offset: offset, sessionDirectory: sessionDirectory, onFrame: onFrame, progressCallback: progressCallback)
+            return try await fallback.extractFrames(from: videoURL, offset: offset, density: density, sessionDirectory: sessionDirectory, onFrame: onFrame, progressCallback: progressCallback)
         }
         do {
-            let result = try await native.extractFrames(from: videoURL, offset: offset, sessionDirectory: sessionDirectory, onFrame: onFrame, progressCallback: progressCallback)
+            let result = try await native.extractFrames(from: videoURL, offset: offset, density: density, sessionDirectory: sessionDirectory, onFrame: onFrame, progressCallback: progressCallback)
             try Task.checkCancellation(); remember(.avFoundation, for: videoURL, epoch: epoch); return result
         } catch {
             if error is CancellationError || Task.isCancelled { throw CancellationError() }
-            let result = try await fallback.extractFrames(from: videoURL, offset: offset, sessionDirectory: sessionDirectory, onFrame: onFrame, progressCallback: progressCallback)
+            let result = try await fallback.extractFrames(from: videoURL, offset: offset, density: density, sessionDirectory: sessionDirectory, onFrame: onFrame, progressCallback: progressCallback)
             try Task.checkCancellation(); remember(.ffmpeg, for: videoURL, epoch: epoch); return result
         }
     }

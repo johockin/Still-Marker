@@ -23,6 +23,14 @@ final class AVFoundationProcessorTests: XCTestCase {
         XCTAssertEqual(recorded.timestamps, [0, 1, 2])
         XCTAssertTrue(result.frames.allSatisfy { $0.fullImageURL.map { FileManager.default.fileExists(atPath: $0.path) } ?? false })
     }
+    func testExplicitDensityIsHonoured() async throws {
+        let factory = try SyntheticVideoFactory()
+        let url = try await factory.makeVideo(duration: 8)
+        let result = try await AVFoundationProcessor().extractFrames(from: url, density: .threeSeconds,
+            sessionDirectory: factory.directory, progressCallback: { _, _ in })
+        XCTAssertEqual(result.frames.map(\.timestamp), [0, 3, 6])
+        XCTAssertEqual(result.attemptedCount, 3)
+    }
     func testSourceResolutionAndPortraitTransform() async throws {
         let factory = try SyntheticVideoFactory(), processor = AVFoundationProcessor()
         let hd = try await factory.makeVideo(width: 1280, height: 720)

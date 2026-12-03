@@ -30,9 +30,20 @@ public enum VideoProcessingError: Error, LocalizedError, Equatable {
 public protocol VideoProcessing: Sendable {
     func adaptiveInterval(forDuration duration: Double) -> Double
     func getVideoDuration(videoURL: URL) async throws -> Double
-    func extractFrames(from videoURL: URL, offset: Double, sessionDirectory: URL,
+    func extractFrames(from videoURL: URL, offset: Double, density: ExtractionDensity, sessionDirectory: URL,
                        onFrame: (@Sendable (Frame) -> Void)?,
                        progressCallback: @escaping @Sendable (Double, String) -> Void) async throws -> ExtractionResult
     func extractSingleFrame(from videoURL: URL, at timestamp: Double) async throws -> NSImage
     func invalidateCache(for videoURL: URL?) async
+}
+
+public extension VideoProcessing {
+    /// Existing callers retain Auto scheduling.
+    func extractFrames(from videoURL: URL, offset: Double = 0, sessionDirectory: URL,
+                       onFrame: (@Sendable (Frame) -> Void)? = nil,
+                       progressCallback: @escaping @Sendable (Double, String) -> Void) async throws -> ExtractionResult {
+        try await extractFrames(from: videoURL, offset: offset, density: .auto,
+                                sessionDirectory: sessionDirectory, onFrame: onFrame,
+                                progressCallback: progressCallback)
+    }
 }

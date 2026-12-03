@@ -30,12 +30,12 @@ public actor AVFoundationProcessor: VideoProcessing {
             throw VideoProcessingError.invalidDuration(error.localizedDescription)
         }
     }
-    public func extractFrames(from videoURL: URL, offset: Double = 0, sessionDirectory: URL,
+    public func extractFrames(from videoURL: URL, offset: Double = 0, density: ExtractionDensity = .auto, sessionDirectory: URL,
                               onFrame: (@Sendable (Frame) -> Void)? = nil,
                               progressCallback: @escaping @Sendable (Double, String) -> Void) async throws -> ExtractionResult {
         progressCallback(0, "Analyzing video...")
         let duration = try await getVideoDuration(videoURL: videoURL)
-        let timestamps = FrameSchedule.timestamps(duration: duration, offset: offset)
+        let timestamps = FrameSchedule.timestamps(duration: duration, offset: offset, interval: density.interval(forDuration: duration))
         let generator = AVAssetImageGenerator(asset: AVURLAsset(url: videoURL))
         generator.appliesPreferredTrackTransform = true
         generator.maximumSize = CGSize(width: 1920, height: 1080)

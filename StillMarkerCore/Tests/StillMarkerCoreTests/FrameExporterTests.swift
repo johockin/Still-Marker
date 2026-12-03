@@ -15,7 +15,7 @@ private actor ExportMock: VideoProcessing {
     nonisolated func adaptiveInterval(forDuration duration: Double) -> Double { 1 }
     func getVideoDuration(videoURL: URL) async throws -> Double { 8 }
     func invalidateCache(for videoURL: URL?) async {}
-    func extractFrames(from videoURL: URL, offset: Double, sessionDirectory: URL, onFrame: (@Sendable (Frame) -> Void)?,
+    func extractFrames(from videoURL: URL, offset: Double, density: ExtractionDensity, sessionDirectory: URL, onFrame: (@Sendable (Frame) -> Void)?,
                        progressCallback: @escaping @Sendable (Double, String) -> Void) async throws -> ExtractionResult {
         ExtractionResult(frames: [], attemptedCount: 0, skippedCount: 0, backend: .avFoundation, sessionDirectory: sessionDirectory)
     }

@@ -133,12 +133,12 @@ public actor FFmpegProcessor: VideoProcessing {
         guard let image = NSImage(contentsOf: url), image.isValid else { throw VideoProcessingError.frameExtractionFailed("Invalid output image") }
         return image
     }
-    public func extractFrames(from videoURL: URL, offset: Double = 0, sessionDirectory: URL,
+    public func extractFrames(from videoURL: URL, offset: Double = 0, density: ExtractionDensity = .auto, sessionDirectory: URL,
                               onFrame: (@Sendable (Frame) -> Void)? = nil,
                               progressCallback: @escaping @Sendable (Double, String) -> Void) async throws -> ExtractionResult {
         progressCallback(0, "Analyzing video...")
         let duration = try await getVideoDuration(videoURL: videoURL)
-        let times = FrameSchedule.timestamps(duration: duration, offset: offset)
+        let times = FrameSchedule.timestamps(duration: duration, offset: offset, interval: density.interval(forDuration: duration))
         let scratch = sessionDirectory.appendingPathComponent("scratch-\(UUID())", isDirectory: true)
         try FileManager.default.createDirectory(at: scratch, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: scratch) }
