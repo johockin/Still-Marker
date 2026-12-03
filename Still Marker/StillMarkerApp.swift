@@ -20,9 +20,10 @@ struct StillMarkerApp: App {
     var body: some Scene {
         WindowGroup {
             ContentView(viewModel: viewModel)
+                .background(WindowFramePersistence())
                 .onAppear {
                     applyStoredAppearance()
-                    setDefaultWindowSize()
+
                 }
                 // Finder "Open With" -> Still Marker delivers the URL here. Routes
                 // through startProcessing which cancels any in-flight extraction so
@@ -54,24 +55,4 @@ struct StillMarkerApp: App {
         }
     }
 
-    private func setDefaultWindowSize() {
-        guard let screen = NSScreen.main else { return }
-        let screenSize = screen.visibleFrame.size
-
-        let windowWidth = screenSize.width * 0.85
-        let windowHeight = screenSize.height * 0.85
-
-        if let window = NSApplication.shared.windows.first {
-            let newFrame = NSRect(
-                x: (screenSize.width - windowWidth) / 2 + screen.visibleFrame.origin.x,
-                y: (screenSize.height - windowHeight) / 2 + screen.visibleFrame.origin.y,
-                width: windowWidth,
-                height: windowHeight
-            )
-            window.setFrame(newFrame, display: true, animate: false)
-
-            window.minSize = NSSize(width: 800, height: 600)
-            window.backgroundColor = .windowBackgroundColor
-        }
-    }
 }

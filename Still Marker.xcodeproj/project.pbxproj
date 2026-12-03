@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		A10440000000000000000001 /* WorkspaceTools.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10440000000000000000002 /* WorkspaceTools.swift */; };
 		2A3B6F7B2B5A1B2C00F2E7A3 /* StillMarkerApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A3B6F7A2B5A1B2C00F2E7A3 /* StillMarkerApp.swift */; };
 		2A3B6F7D2B5A1B2C00F2E7A3 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A3B6F7C2B5A1B2C00F2E7A3 /* ContentView.swift */; };
 		2A3B6F7F2B5A1B2E00F2E7A3 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 2A3B6F7E2B5A1B2E00F2E7A3 /* Assets.xcassets */; };
@@ -30,6 +31,7 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		A10440000000000000000002 /* WorkspaceTools.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkspaceTools.swift; sourceTree = "<group>"; };
 		2A3B6F772B5A1B2C00F2E7A3 /* Still Marker.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Still Marker.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		2A3B6F7A2B5A1B2C00F2E7A3 /* StillMarkerApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StillMarkerApp.swift; sourceTree = "<group>"; };
 		2A3B6F7C2B5A1B2C00F2E7A3 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
@@ -112,6 +114,7 @@
 				78B81ACAB68645EE973C47A5 /* ResultsExportCoordinator.swift */,
 				BA7C98FEFBDF41A08965BCBC /* FramePreviewView.swift */,
 				AB8C503694FB4596B51C3FFA /* ResultsHeaderView.swift */,
+				A10440000000000000000002 /* WorkspaceTools.swift */,
 				17FB21D1BDE64084850F939A /* TheaterView.swift */,
 				2A3B6F8B2B5A1B6000F2E7A3 /* UploadProcessingView.swift */,
 				2A3B6F8D2B5A1B7000F2E7A3 /* ResultsView.swift */,
@@ -214,6 +217,7 @@
 				B786255D4C0E4666B2395868 /* ResultsExportCoordinator.swift in Sources */,
 				E036D2B83B0746A4AEA0CB13 /* FramePreviewView.swift in Sources */,
 				217A47009D4745B282F48D2D /* ResultsHeaderView.swift in Sources */,
+				A10440000000000000000001 /* WorkspaceTools.swift in Sources */,
 				45CBBE90AD8E4200B1F93C67 /* TheaterView.swift in Sources */,
 				2A3B6F8C2B5A1B6000F2E7A3 /* UploadProcessingView.swift in Sources */,
 				2A3B6F7D2B5A1B2C00F2E7A3 /* ContentView.swift in Sources */,

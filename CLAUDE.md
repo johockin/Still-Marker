@@ -4,8 +4,8 @@
 
 ## Current Status
 
-**Phase**: Sprint 2d — M7 visual consistency slice implemented in isolated lane, awaiting review
-**Next**: Planning review of M7 visual slice; separate follow-ups for window persistence, first-run keys, and Sprint 2c UI wiring. Theater retains the 1.5-second pace.
+**Phase**: Sprint 2d-2 — all five tool-wiring parts implemented in isolated lane, awaiting review
+**Next**: Planning review of item 1044: window persistence, first-run keys, density, source-resolution copy and contact-sheet export. Theater retains the 1.5-second pace.
 **Blockers**: None
 
 ### Roadmap (next up)
@@ -14,7 +14,7 @@
 - **Apple-native hover grow animation for grid hover preview** — Currently the hover preview overlay appears instantly (snappy, no jitter). Multiple SwiftUI-only attempts at a smooth grow-from-cell animation introduced jitter / sliding artifacts. Doing it right likely requires either: a CAAnimation-driven custom view via NSViewRepresentable, or a much more carefully orchestrated SwiftUI implementation (matchedGeometryEffect, anchor-aware transitions, suppression during cell-to-cell). User explicitly asked us to defer rather than ship a janky version.
 - **M9 Theatrical extraction experience** — Full brief below. Turns extraction wait into the opening act: frames appear full-bleed as they come through, user can pick them as they pass. See "M9 — Theatrical Extraction Brief" section.
 - **Review M7 redesign batch 2** — Visual slice prepared in Sprint 2d; see action log and headless fixture renders. Window persistence remains separate.
-- **Window size/position persistence** (Issue #10).
+- **Window size/position persistence** (Issue #10) implemented in Sprint 2d-2; awaiting review.
 - **Error/failure UX** (Issue #5 partial — codec coverage is solved, but extraction-time per-frame failures still print silently).
 
 ### Active Priorities
@@ -429,6 +429,13 @@ Two-part: (a) immediately tighten the allowlist + show a useful error for unsupp
 ---
 
 ## Action Log
+
+### 2026-12-03 - Sprint 2d-2: the new tools in his hands (item 1044)
+- **Agent**: Codex, isolated `workshop/still-marker-sprint2d-2`, based on `69451d9`.
+- **Scope**: All five authorized parts. Window frame persists and clamps to visible displays; dismiss-once key legend shares notice styling; Upload/grid density selectors call the existing re-extraction API and replace picks from its result; Cmd-C copies the refined preview or hovered/focused grid frame as full-source TIFF and PNG; contact-sheet export uses picks (all frames if empty), Letter/A4 and PDF/PNG save-panel accessories, with explicit PNG-size guidance.
+- **Guards**: Pick/export actions are blocked during re-extraction; copying/exporting use cancellation generations; copy notices expire; errors use the existing notice. The first-run legend reserves its own space so it cannot cover notices.
+- **Validation**: 31 targeted XCTest cases (`WindowPreferencesTests`, `GridTests`, `AppViewModelTests`) plus 4 headless coordinator tests pass. Copy tests use a memory sink, never the general clipboard. App-wide source typecheck passes. Renderer compiles production view sources and captures 18 light/dark fixtures; eight requested captures retained in `docs/sprint2d-2/`.
+- **Limits**: Headless validation only; native save-panel interaction and live window/compositing behavior await human review. No app launch, install, main-checkout changes, commits, push or full-suite run. Review note is the Planning handoff under this lane's write boundary.
 
 ### 2026-12-03 - Sprint 2d: M7 visual consistency slice (item 1036)
 - **Agent**: Codex, isolated `workshop/still-marker-sprint2d`, from `edad676`.

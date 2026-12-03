@@ -3,6 +3,7 @@ import AppKit
 public final class GridCollectionView: NSCollectionView {
     var onPoint: ((CGPoint?) -> Void)?
     var onClick: ((CGPoint) -> Void)?
+    var onCopy: (() -> Void)?
     var onKey: ((NSEvent) -> Bool)?
     private var hoverArea: NSTrackingArea?
     public override var acceptsFirstResponder: Bool { true }
@@ -18,6 +19,15 @@ public final class GridCollectionView: NSCollectionView {
     public override func mouseDown(with event: NSEvent) {
         window?.makeFirstResponder(self)
         onClick?(convert(event.locationInWindow, from: nil))
+    }
+    @objc public func copy(_ sender: Any?) { onCopy?() }
+    public override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        if event.charactersIgnoringModifiers == "c", event.modifierFlags.intersection([.command, .control, .option, .shift]) == .command,
+           window?.firstResponder === self {
+            copy(nil)
+            return true
+        }
+        return super.performKeyEquivalent(with: event)
     }
     public override func keyDown(with event: NSEvent) {
         if onKey?(event) != true { super.keyDown(with: event) }

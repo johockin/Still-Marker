@@ -10,13 +10,16 @@ struct ResultsHeaderView: View {
     let onExportPicks: () -> Void
     let onExportAll: () -> Void
     let onCancelExport: () -> Void
+    var onDensity: (ExtractionDensity) -> Void = { _ in }
+    var onContactSheet: () -> Void = {}
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
             HStack(spacing: 20) { identity; actions }
             VStack(alignment: .leading, spacing: 14) {
                 identity
-                HStack { Spacer(minLength: 0); actions }
+                controls
+                exports
             }
         }
         .buttonStyle(MarkerButtonStyle())
@@ -44,14 +47,24 @@ struct ResultsHeaderView: View {
     }
 
     private var actions: some View {
+        HStack(spacing: 10) { controls; exports }
+    }
+    private var controls: some View {
         HStack(spacing: 10) {
             Button("−") { zoom = max(100, zoom - 40) }.disabled(zoom <= 100)
                 .help("Smaller thumbnails").accessibilityLabel("Smaller thumbnails")
             Button("+") { zoom = min(320, zoom + 40) }.disabled(zoom >= 320)
                 .help("Larger thumbnails").accessibilityLabel("Larger thumbnails")
+            DensitySelector(selection: Binding(get: { viewModel.extractionDensity }, set: onDensity))
+                .disabled(!viewModel.isExtractionComplete || viewModel.isReextracting || isExporting)
             Picker("Format", selection: $format) {
                 ForEach(ExportFormat.allCases, id: \.self) { Text($0.rawValue).tag($0) }
-            }.labelsHidden().controlSize(.large).frame(width: 145)
+            }.labelsHidden().controlSize(.large).frame(width: 130)
+            if viewModel.isReextracting { ProgressView().controlSize(.small).help("Updating frames…") }
+        }.fixedSize(horizontal: true, vertical: false)
+    }
+    private var exports: some View {
+        HStack(spacing: 10) {
             if !viewModel.isExtractionComplete {
                 Button("Cancel", action: viewModel.cancelProcessing)
                     .keyboardShortcut(".", modifiers: .command)
@@ -61,8 +74,10 @@ struct ResultsHeaderView: View {
             } else {
                 if pickCount > 0 { Button("Export \(pickCount) picks", action: onExportPicks) }
                 Button("Export all", action: onExportAll)
+                Button("Export contact sheet…", action: onContactSheet)
             }
-        }.fixedSize(horizontal: true, vertical: false)
+        }.disabled(viewModel.isReextracting)
+         .fixedSize(horizontal: true, vertical: false)
     }
 
     private var backendDescription: String {

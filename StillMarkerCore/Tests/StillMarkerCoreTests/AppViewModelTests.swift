@@ -382,6 +382,29 @@ final class AppViewModelTests: XCTestCase {
         XCTAssertEqual(directories.first?.resolvingSymlinksInPath(), model.activeSessionDirectory?.resolvingSymlinksInPath())
     }
 
+    func testConcurrentDensityChangeIsRejectedWithoutReplacingPendingRequest() async throws {
+        let (root, processor, _, model) = try fixture()
+        defer { model.cleanupTempFiles(); try? FileManager.default.removeItem(at: root) }
+        let url = root.appendingPathComponent("density.mov")
+        model.startProcessing(videoURL: url)
+        try await waitForRequest(url, processor: processor)
+        await processor.finish(url, frames: [frame(0), frame(1)])
+        try await settle { model.isExtractionComplete }
+        let task = Task { try await model.reextractFrames(density: .twoSeconds, picks: []) }
+        try await waitForRequest(url, processor: processor)
+        XCTAssertTrue(model.isReextracting)
+        do {
+            _ = try await model.reextractFrames(density: .tenSeconds, picks: [])
+            XCTFail("A busy density selector must not replace the pending extraction")
+        } catch { XCTAssertTrue(error is VideoProcessingError) }
+        let density = await processor.lastDensity
+        XCTAssertEqual(density, .twoSeconds)
+        await processor.finish(url, frames: [frame(0), frame(2)])
+        _ = try await task.value
+        XCTAssertEqual(model.extractionDensity, .twoSeconds)
+        XCTAssertFalse(model.isReextracting)
+    }
+
     func testReextractRequiresCompletedExtraction() async throws {
         let (root, _, _, model) = try fixture()
         defer { model.cleanupTempFiles(); try? FileManager.default.removeItem(at: root) }

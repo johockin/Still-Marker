@@ -7,7 +7,7 @@ export SWIFTPM_MODULECACHE_OVERRIDE="$run/swift"
 export TEST_RUNNER_STILLMARKER_SHOTS="${TEST_RUNNER_STILLMARKER_SHOTS:-$run/shots}"
 swift build --package-path StillMarkerCore --scratch-path "$run/core" --disable-sandbox
 bin=$(swift build --package-path StillMarkerCore --scratch-path "$run/core" --disable-sandbox --show-bin-path)
-sources=("Still Marker/Theme.swift" "Still Marker/Views/"*.swift)
+sources=("Still Marker/ContentView.swift" "Still Marker/Theme.swift" "Still Marker/Views/"*.swift)
 if [[ -f "$bin/libStillMarkerCore.a" ]]; then
     objects=("$bin/libStillMarkerCore.a")
 else

@@ -22,6 +22,7 @@ struct ContentView: View {
                 .id(viewModel.selectedVideoURL)
         }
         }
+        .safeAreaInset(edge: .bottom, spacing: 0) { FirstRunLegend().background(Theme.background) }
         .animation(.easeInOut(duration: 0.35), value: viewModel.state)
     }
 }

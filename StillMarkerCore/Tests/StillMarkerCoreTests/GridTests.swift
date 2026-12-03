@@ -91,6 +91,23 @@ final class GridTests: XCTestCase {
         XCTAssertFalse(grid.follow.isFollowing)
     }
 
+    @MainActor func testCopyTargetsHoverThenFocusAndIgnoresEmptyGrid() {
+        let grid = NativeResultsGrid(frame: CGRect(x: 0, y: 0, width: 1000, height: 640))
+        var copied: [Int] = []
+        grid.onCopy = { copied.append($0) }
+        grid.collectionView.copy(nil)
+        XCTAssertTrue(copied.isEmpty)
+        grid.update(frames: fixture(20), picks: [], zoom: 100, extractionComplete: true, focusedIndex: 3)
+        grid.layoutSubtreeIfNeeded()
+        grid.collectionView.copy(nil)
+        let rect = grid.geometry.rect(at: 7)
+        grid.collectionView.onPoint?(CGPoint(x: rect.midX, y: rect.midY))
+        grid.collectionView.copy(nil)
+        grid.collectionView.onPoint?(nil)
+        grid.collectionView.copy(nil)
+        XCTAssertEqual(copied, [3, 7, 3])
+    }
+
     @MainActor private func fixture(_ count: Int) -> [Frame] {
         (0..<count).map { index in
             let image = NSImage(size: CGSize(width: 160, height: 90), flipped: false) { rect in

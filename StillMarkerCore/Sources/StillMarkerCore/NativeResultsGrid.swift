@@ -20,6 +20,7 @@ public final class NativeResultsGrid: NSView, NSCollectionViewDataSource {
     private var lastTick: CFTimeInterval = 0
     public private(set) var follow = GridFollowState()
     public var onOpen: ((Int) -> Void)?
+    public var onCopy: ((Int) -> Void)?
     public var onPick: ((Int) -> Void)?
     public var onFocus: ((Int) -> Void)?
     public var gold = NSColor.systemYellow
@@ -49,6 +50,10 @@ public final class NativeResultsGrid: NSView, NSCollectionViewDataSource {
         loupeLayer.shadowOffset = CGSize(width: 0, height: -6)
         loupeLayer.isHidden = true
         addSubview(loupe)
+        collectionView.onCopy = { [weak self] in
+            guard let self, !self.frames.isEmpty else { return }
+            self.onCopy?(self.hovered ?? self.focused)
+        }
         collectionView.onPoint = { [weak self] point in self?.hover(at: point) }
         collectionView.onClick = { [weak self] point in
             guard let self, let index = self.index(at: point) else { return }

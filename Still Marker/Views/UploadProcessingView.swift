@@ -130,6 +130,9 @@ struct UploadProcessingView: View {
                 processingView
             }
         }
+        .overlay(alignment: .topTrailing) {
+            if viewModel.state == .upload { DensitySelector(selection: $viewModel.extractionDensity).padding(24) }
+        }
         .overlay(alignment: .top) {
             if let message = viewModel.errorBannerMessage ?? viewModel.bannerMessage {
                 MarkerNotice(message: message) {
