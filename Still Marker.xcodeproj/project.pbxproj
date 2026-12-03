@@ -32,7 +32,7 @@
 
 /* Begin PBXFileReference section */
 		A10440000000000000000002 /* WorkspaceTools.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkspaceTools.swift; sourceTree = "<group>"; };
-		2A3B6F772B5A1B2C00F2E7A3 /* Still Marker.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Still Marker.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		2A3B6F772B5A1B2C00F2E7A3 /* Deadpan.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Deadpan.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		2A3B6F7A2B5A1B2C00F2E7A3 /* StillMarkerApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StillMarkerApp.swift; sourceTree = "<group>"; };
 		2A3B6F7C2B5A1B2C00F2E7A3 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		2A3B6F7E2B5A1B2E00F2E7A3 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
@@ -79,7 +79,7 @@
 		2A3B6F782B5A1B2C00F2E7A3 /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				2A3B6F772B5A1B2C00F2E7A3 /* Still Marker.app */,
+				2A3B6F772B5A1B2C00F2E7A3 /* Deadpan.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -156,8 +156,8 @@
 			packageProductDependencies = (
 				15ACF82EAB1643ADB40202D1 /* StillMarkerCore */,
 			);
-			productName = "Still Marker";
-			productReference = 2A3B6F772B5A1B2C00F2E7A3 /* Still Marker.app */;
+			productName = Deadpan;
+			productReference = 2A3B6F772B5A1B2C00F2E7A3 /* Deadpan.app */;
 			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */
@@ -393,7 +393,7 @@
 				ENABLE_USER_SELECTED_FILES = readwrite;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Still Marker/Info.plist";
-				INFOPLIST_KEY_CFBundleDisplayName = "Still Marker";
+				INFOPLIST_KEY_CFBundleDisplayName = Deadpan;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.video";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "Copyright © 2025 Johnny Hockin. All rights reserved.";
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -401,8 +401,8 @@
 					"@executable_path/../Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.johnnyhockin.stillmarker;
-				PRODUCT_NAME = "$(TARGET_NAME)";
+				PRODUCT_BUNDLE_IDENTIFIER = com.johnnyhockin.deadpan;
+				PRODUCT_NAME = Deadpan;
 				RUNTIME_EXCEPTION_ALLOW_UNSIGNED_EXECUTABLE_MEMORY = YES;
 				RUNTIME_EXCEPTION_DISABLE_LIBRARY_VALIDATION = YES;
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -430,7 +430,7 @@
 				ENABLE_USER_SELECTED_FILES = readwrite;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Still Marker/Info.plist";
-				INFOPLIST_KEY_CFBundleDisplayName = "Still Marker";
+				INFOPLIST_KEY_CFBundleDisplayName = Deadpan;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.video";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "Copyright © 2025 Johnny Hockin. All rights reserved.";
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -438,8 +438,8 @@
 					"@executable_path/../Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.johnnyhockin.stillmarker;
-				PRODUCT_NAME = "$(TARGET_NAME)";
+				PRODUCT_BUNDLE_IDENTIFIER = com.johnnyhockin.deadpan;
+				PRODUCT_NAME = Deadpan;
 				RUNTIME_EXCEPTION_ALLOW_UNSIGNED_EXECUTABLE_MEMORY = YES;
 				RUNTIME_EXCEPTION_DISABLE_LIBRARY_VALIDATION = YES;
 				SWIFT_EMIT_LOC_STRINGS = YES;

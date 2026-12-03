@@ -4,8 +4,8 @@
 
 ## Current Status
 
-**Phase**: Sprint 2d-2 — all five tool-wiring parts implemented in isolated lane, awaiting review
-**Next**: Planning review of item 1044: window persistence, first-run keys, density, source-resolution copy and contact-sheet export. Theater retains the 1.5-second pace.
+**Phase**: Sprint 2.5 — Deadpan identity and legacy-session migration implemented in isolated lane, awaiting review
+**Next**: Planning review of item 1046; see docs/sprint2-5/README.md. No signing, installation or UI launch in this lane.
 **Blockers**: None
 
 ### Roadmap (next up)
@@ -909,3 +909,12 @@ When running multiple Claude instances:
 ---
 
 *This file is the single source of truth. Preserve it at all costs.*
+
+
+### 2026-12-03 — Codex: Sprint 2.5 Deadpan (item 1046)
+- Renamed the visible product and bundle identity, retained internal project/package names, refreshed About, Upload, feedback link and README.
+- Added one-time, injected-directory legacy sandbox copy and non-overwriting preference import. Source remains untouched; failures log and continue. Real home comes from getpwuid; read-only legacy-container entitlement added.
+- Added launch bookmark restore and stale/denied-bookmark re-pick fallback retaining saved picks, nudges, view position and export format.
+- Verification: 29 targeted tests passed; all app sources typechecked; 18 headless captures rendered (About/Upload inspected in light and dark). Full Xcode build blocked by sandbox cache permissions. No full suite, commit, signing, packaging, install or UI launch.
+- Files: identity plist/project/entitlements, app entry, Settings/Upload, SessionStore, new LegacyMigration, AppViewModel and tests, renderer, README and docs/sprint2-5.
+- Status: in review, branch workshop/still-marker-sprint2-5-deadpan. Planning owns commitment intake and merge.

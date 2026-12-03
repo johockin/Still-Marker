@@ -69,6 +69,33 @@ final class AppViewModelTests: XCTestCase {
         }
         XCTFail("State did not settle")
     }
+    func testStaleBookmarkRepickKeepsPicksAndRefreshesBookmark() async throws {
+        let (root, processor, store, model) = try fixture()
+        defer { model.cleanupTempFiles(); try? FileManager.default.removeItem(at: root) }
+        let url = root.appendingPathComponent("saved.mov")
+        let saved = PersistedSession(videoPath: url.path, videoBookmark: Data([0]),
+            pickTimestamps: [1.25], pickSourceIndices: [1], lastViewMode: "preview",
+            lastFrameIndex: 1, selectedExportFormat: "TIFF")
+        store.save(saved)
+        model.restoreSession(resolve: { _ in nil }) // Resolved but stale under the new identity.
+        XCTAssertEqual(model.state, .upload)
+        XCTAssertEqual(model.pendingRestore, saved)
+        XCTAssertTrue(model.bannerMessage?.contains("Choose saved.mov again") == true)
+        XCTAssertEqual(store.load(), saved)
+        model.restoreSession(resolve: { _ in throw CocoaError(.fileReadNoPermission) })
+        XCTAssertEqual(store.load(), saved)
+        model.startProcessing(videoURL: url, isSecurityScoped: true)
+        XCTAssertEqual(model.pendingRestore, saved)
+        try await waitForRequest(url, processor: processor)
+        await processor.finish(url, frames: [frame(0), frame(1)])
+        try await settle { model.isExtractionComplete }
+        let restored = try XCTUnwrap(model.consumePendingRestore())
+        XCTAssertEqual(restored.pickTimestamps, [1.25])
+        XCTAssertEqual(restored.lastFrameIndex, 1)
+        XCTAssertEqual(restored.selectedExportFormat, "TIFF")
+        XCTAssertEqual(SessionStore.matchRestoredPicks(saved: restored, in: model.extractedFrames).frames.first?.timestamp, 1.25)
+    }
+
     func testStreamingCompletionAndSkippedCount() async throws {
         let (root, processor, _, model) = try fixture()
         defer { model.cleanupTempFiles(); try? FileManager.default.removeItem(at: root) }

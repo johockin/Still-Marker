@@ -60,6 +60,26 @@ public final class AppViewModel: ObservableObject {
         self.tempStore = tempStore
     }
 
+    /// Old-identity bookmarks may be stale or denied. Keep the record for re-picking.
+    public func restoreSession(resolve: (Data) throws -> URL? = { data in
+        var stale = false
+        let url = try URL(resolvingBookmarkData: data, options: [.withSecurityScope, .withoutUI],
+                          relativeTo: nil, bookmarkDataIsStale: &stale)
+        return stale ? nil : url
+    }) {
+        guard let saved = sessionStore.load() else { return }
+        if let bookmark = saved.videoBookmark,
+           let url = try? resolve(bookmark) {
+            var located = saved
+            located.videoPath = url.path
+            sessionStore.save(located)
+            startProcessing(videoURL: url, isSecurityScoped: true)
+        } else {
+            pendingRestore = saved
+            bannerMessage = "Deadpan kept your picks. Choose \(URL(fileURLWithPath: saved.videoPath).lastPathComponent) again to restore them."
+        }
+    }
+
     /// For picker URLs, acquires security scope and retains it through preview/export.
     /// Only a successful acquisition is balanced during cleanup.
     public func startProcessing(videoURL: URL, isSecurityScoped: Bool = false) {
@@ -79,7 +99,8 @@ public final class AppViewModel: ObservableObject {
             processingMessage = "Analyzing video..."
             if let saved = sessionStore.load(), saved.videoPath == videoURL.path {
                 pendingRestore = saved
-                cachedBookmark = saved.videoBookmark
+                cachedBookmark = (try? videoURL.bookmarkData(options: .withSecurityScope,
+                    includingResourceValuesForKeys: nil, relativeTo: nil)) ?? saved.videoBookmark
                 cachedBookmarkPath = videoURL.path
             } else {
                 cachedBookmark = try? videoURL.bookmarkData(options: .withSecurityScope, includingResourceValuesForKeys: nil, relativeTo: nil)
@@ -266,6 +287,10 @@ public final class AppViewModel: ObservableObject {
             stopActiveWork()
             clearPresentation()
             errorBannerMessage = error.localizedDescription
+            if let saved = sessionStore.load(), saved.videoPath == url.path {
+                pendingRestore = saved
+                errorBannerMessage = "Deadpan could not reopen this video. Choose \(url.lastPathComponent) again; your picks are kept. \(error.localizedDescription)"
+            }
         }
     }
 

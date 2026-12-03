@@ -167,9 +167,14 @@ struct UploadProcessingView: View {
                 Spacer()
                     .frame(height: 40)
 
-                Text("Show me what you saw")
+                Text("Deadpan")
                     .font(.system(size: 32, weight: .medium))
                     .foregroundStyle(Theme.text)
+
+                Text("Pull unblinking stills from any video.")
+                    .font(.system(size: 16))
+                    .foregroundStyle(Theme.textSecondary)
+                    .padding(.top, 12)
 
                 Spacer()
 

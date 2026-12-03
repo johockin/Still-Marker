@@ -83,13 +83,13 @@ struct SettingsView: View {
 
             // About
             VStack(alignment: .leading, spacing: 10) {
-                Text("About Still Marker")
+                Text("About Deadpan")
                     .font(.headline)
 
                 VStack(alignment: .leading, spacing: 8) {
                     aboutItem(
                         icon: "photo.on.rectangle.angled",
-                        text: "We wanted a simple way to pull beautiful, full-resolution stills from video — so we built one."
+                        text: "Pull unblinking stills from any video."
                     )
                     aboutItem(
                         icon: "bolt",
@@ -101,7 +101,7 @@ struct SettingsView: View {
                     )
                     aboutItem(
                         icon: "film",
-                        text: "Named after Chris Marker, the essay filmmaker who saw the world in still frames."
+                        text: "Originally Still Marker, in tribute to Chris Marker and La Jetée, his film told through still photographs."
                     )
                 }
             }
@@ -113,7 +113,7 @@ struct SettingsView: View {
                 Text("Feedback")
                     .font(.headline)
 
-                Text("We'd love to hear how you're using Still Marker and any ideas you have for future features.")
+                Text("We'd love to hear how you're using Deadpan and any ideas you have for future features.")
                     .font(.system(size: 14))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -140,8 +140,7 @@ struct SettingsView: View {
     }
 
     private func openFeedback() {
-        // TODO: Replace with actual feedback URL
-        if let url = URL(string: "https://stillmarker.app/feedback") {
+        if let url = URL(string: "https://github.com/johockin/Still-Marker/issues") {
             NSWorkspace.shared.open(url)
         }
     }

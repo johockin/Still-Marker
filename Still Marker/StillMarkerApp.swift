@@ -11,14 +11,17 @@ import StillMarkerCore
 
 @main
 struct StillMarkerApp: App {
-    @StateObject private var viewModel = AppViewModel()
+    @StateObject private var viewModel: AppViewModel
 
     init() {
         TempFrameStore.shared.sweepStaleSessions()
+        let model = AppViewModel()
+        model.restoreSession()
+        _viewModel = StateObject(wrappedValue: model)
     }
 
     var body: some Scene {
-        WindowGroup {
+        WindowGroup("Deadpan") {
             ContentView(viewModel: viewModel)
                 .background(WindowFramePersistence())
                 .onAppear {
@@ -38,6 +41,14 @@ struct StillMarkerApp: App {
         .windowStyle(.hiddenTitleBar)
         .windowToolbarStyle(.unified)
         .commands {
+            CommandGroup(replacing: .appInfo) {
+                Button("About Deadpan") {
+                    NSApplication.shared.orderFrontStandardAboutPanel(options: [
+                        .applicationName: "Deadpan",
+                        .credits: NSAttributedString(string: "Pull unblinking stills from any video.\n\nOriginally Still Marker, in tribute to Chris Marker and La Jetée.")
+                    ])
+                }
+            }
             CommandGroup(replacing: .newItem) {
                 // Remove default "New" menu item
             }

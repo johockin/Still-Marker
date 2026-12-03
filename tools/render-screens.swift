@@ -12,7 +12,7 @@ import StillMarkerCore
             let image = NSImage(size: NSSize(width: 640, height: 360), flipped: false) { rect in
                 NSColor(calibratedHue: CGFloat(index % 12) / 12, saturation: 0.35, brightness: 0.55, alpha: 1).setFill()
                 rect.fill()
-                ("STILL MARKER  /  \(index + 1)" as NSString).draw(at: NSPoint(x: 40, y: 160), withAttributes: [.font: NSFont.systemFont(ofSize: 28), .foregroundColor: NSColor.white])
+                ("DEADPAN  /  \(index + 1)" as NSString).draw(at: NSPoint(x: 40, y: 160), withAttributes: [.font: NSFont.systemFont(ofSize: 28), .foregroundColor: NSColor.white])
                 return true
             }
             return Frame(timestamp: Double(index * 5), image: image)
@@ -47,7 +47,7 @@ import StillMarkerCore
             try shot("header-narrow", ResultsHeaderView(viewModel: model, pickCount: 12, zoom: .constant(180), format: .constant(.png), isExporting: false, onExportPicks: {}, onExportAll: {}, onCancelExport: {}), width: 800, height: 230)
             try shot("preview", FramePreviewView(viewModel: model, currentIndex: .constant(4), picks: .constant([4: frames[4]]), gear: .constant(.fine), onBack: {}, onExportAll: {}, onExport: { _ in }, onMessage: { _ in }))
             try shot("theater", TheaterScene(frames: frames, transport: TheaterState(), filename: "A quiet afternoon.mov", progress: 0.5, picks: [], pick: { _ in }, cancel: {}))
-            try shot("settings", SettingsView(), width: 500, height: 580)
+            try shot("about", SettingsView(), width: 500, height: 580)
             try shot("legend", KeyboardLegend(dismiss: {}), width: 1000, height: 180)
             try shot("notice", MarkerNotice(message: "Exported 12 frames. Your originals are unchanged.", dismiss: {}), width: 800, height: 160)
         }
