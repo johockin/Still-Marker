@@ -430,6 +430,20 @@ Two-part: (a) immediately tighten the allowlist + show a useful error for unsupp
 
 ## Action Log
 
+### 2026-12-02 - Sprint 1: Core Stability, Concurrency & Test Foundation (`workshop/sprint1-stability`)
+- **Agents**: Antigravity (orchestration + audit fixes) + Codex Pro `gpt-6-astra` (core refactor + test suite) + Claude API `claude-opus-5-5` (adversarial concurrency audit, $1.30)
+- **Changes**:
+  - Extracted local Swift Package `StillMarkerCore` (macOS 13+) linked into `Still Marker.xcodeproj` (`SupportedMedia`, `FrameSchedule`, `ExportFormat`, `ImageUtilities`, `TempFrameStore`, `Frame`, `SessionStore`, `FFmpegLocator`, `VideoProcessingTypes`, `AVFoundationProcessor`, `FFmpegProcessor`, `VideoProcessor`, `FrameExporter`, `AppViewModel`).
+  - Replaced off-main-thread `NSImage.lockFocus()` with thread-safe CoreGraphics `CGContext` resizing and `CGImageDestination` lossless export preserving source color spaces (Display P3 / Rec.709 / sRGB).
+  - Made `VideoProcessor`, `AVFoundationProcessor`, and `FFmpegProcessor` actor-isolated with real `Task.checkCancellation()`, subprocess termination (SIGTERM → SIGKILL) + concurrent pipe draining, and cancellation-safe AVFoundation→FFmpeg fallback.
+  - Replaced `FFmpegProcessor` `fatalError` with Mach-O architecture-aware `FFmpegLocator` (Option A-ready: native/universal bundled binary → Homebrew/PATH → Rosetta fallback → typed error).
+  - Isolated temp preview JPEGs per session (`TempFrameStore`) with cleanup on reset, cancel, new video, quit, and stale-session launch sweep.
+  - Added generation-token race protection and ~10 Hz progress throttling + cached security-scoped bookmarks in `AppViewModel`.
+  - Split 1,119-line `ResultsView.swift` into `ResultsView.swift` (193 lines), `ResultsHeaderView.swift`, `FramePreviewView.swift`, `ResultsExportCoordinator.swift`, and extracted `TheaterView.swift`; wired Cancel (`⌘.`) across Upload, Theater, and Grid; moved full-frame disk decode and nudge thumbnailing off the main thread; surfaced unsupported-file & skipped-frame notices.
+  - Added 42-test headless `XCTest` suite (`StillMarkerCoreTests`) with synthetic `AVAssetWriter` video fixtures.
+- **Verified**: `swift test --package-path StillMarkerCore` **42/42 passed**; `xcodebuild` Debug & Release **BUILD SUCCEEDED**; main checkout & `/Applications/Still Marker.app` untouched.
+- **Status**: Committed on `workshop/sprint1-stability`, awaiting review / Go.
+
 ### 2026-05-04 - Removed auto-resume on launch; wired Open With; cancel in-flight on new video
 - **Agent**: Claude Opus 4.7
 - **Symptom**: User opened a new video via Finder's Open With and the app continued the *previous* video on load AND started loading the new one — both videos processing simultaneously.

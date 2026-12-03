@@ -6,6 +6,7 @@
 //
 
 import SwiftUI
+import StillMarkerCore
 
 struct FrameCard: View {
     let frame: Frame

@@ -30,3 +30,7 @@ build/
 
 # Claude Code local settings
 .claude/settings.local.json
+
+# Local Swift package build products
+.build/
+.swiftpm/

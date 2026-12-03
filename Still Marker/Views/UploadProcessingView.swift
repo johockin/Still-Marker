@@ -6,6 +6,7 @@
 //
 
 import SwiftUI
+import StillMarkerCore
 import AppKit
 import UniformTypeIdentifiers
 
@@ -129,34 +130,28 @@ struct UploadProcessingView: View {
                 processingView
             }
         }
+        .overlay(alignment: .top) {
+            if let message = viewModel.errorBannerMessage ?? viewModel.bannerMessage {
+                HStack {
+                    Text(message).font(.callout)
+                    Button("Dismiss") {
+                        viewModel.errorBannerMessage = nil
+                        viewModel.bannerMessage = nil
+                    }
+                }
+                .padding().background(.regularMaterial).cornerRadius(8).padding()
+            }
+        }
         .onDrop(of: [.fileURL], isTargeted: $isDragOver) { providers in
             handleDrop(providers: providers)
         }
         .animation(.easeInOut(duration: 0.3), value: viewModel.state)
         .fileImporter(
             isPresented: $showingFilePicker,
-            allowedContentTypes: Self.pickerContentTypes,
+            allowedContentTypes: SupportedMedia.pickerContentTypes,
             onCompletion: handleFileSelection
         )
     }
-
-    /// File-picker UTType list. `.audiovisualContent` covers AVFoundation-native types;
-    /// the explicit extensions add formats Apple doesn't have a registered UTI for
-    /// (MKV, MXF, WebM, etc.) so they're not greyed out in the picker.
-    private static let pickerContentTypes: [UTType] = {
-        var types: [UTType] = [.audiovisualContent, .movie, .video]
-        let extraExtensions = [
-            "mkv", "webm", "mxf", "mts", "m2ts",
-            "ts", "vob", "ogv", "ogg", "asf", "flv", "wmv", "avi",
-            "mpg", "mpeg", "3gp", "3g2"
-        ]
-        for ext in extraExtensions {
-            if let t = UTType(filenameExtension: ext) {
-                types.append(t)
-            }
-        }
-        return types
-    }()
 
     private var uploadView: some View {
         Button(action: { showingFilePicker = true }) {
@@ -222,6 +217,8 @@ struct UploadProcessingView: View {
                 }
             }
 
+            Button("Cancel", action: viewModel.cancelProcessing)
+                .keyboardShortcut(".", modifiers: .command)
             Spacer()
         }
     }
@@ -243,41 +240,20 @@ struct UploadProcessingView: View {
     private func handleFileSelection(result: Result<URL, Error>) {
         switch result {
         case .success(let url):
-            // SwiftUI's fileImporter returns a security-scoped URL (it does this even for
-            // non-sandboxed apps for sandbox-compatibility). In-process AVFoundation handles
-            // this transparently, but spawned processes (FFmpeg) can't inherit the scope.
-            // We claim the scope here and intentionally never release it for the lifetime
-            // of the session — small leak, cleared on app quit.
-            _ = url.startAccessingSecurityScopedResource()
-            processVideoFile(url: url)
+            processVideoFile(url: url, isSecurityScoped: true)
         case .failure(let error):
-            print("File selection failed: \(error)")
+            viewModel.errorBannerMessage = error.localizedDescription
         }
     }
 
-    private func processVideoFile(url: URL) {
-        // VideoProcessor handles AVFoundation (mov/mp4/m4v native) + FFmpeg fallback for the rest.
-        // Camera RAW formats (r3d/ari/braw/crm) need vendor SDKs; we don't pretend to support them.
-        let supportedExtensions: Set<String> = [
-            "mp4", "mov", "m4v",                 // AVFoundation native
-            "mkv", "webm",                        // Matroska (FFmpeg)
-            "avi", "wmv", "flv", "asf",          // older containers (FFmpeg)
-            "mts", "m2ts",                        // AVCHD (FFmpeg/AVFoundation)
-            "mxf",                                // broadcast (FFmpeg)
-            "ts", "mpg", "mpeg", "vob",          // MPEG-TS / DVD (FFmpeg)
-            "ogv", "ogg",                         // Theora (FFmpeg)
-            "3gp", "3g2"                          // mobile (FFmpeg/AVFoundation)
-        ]
-        let fileExtension = url.pathExtension.lowercased()
-
-        guard supportedExtensions.contains(fileExtension) else {
-            print("Unsupported file type: .\(fileExtension)")
-            // TODO: surface a toast here once the upload screen has a toast surface
+    private func processVideoFile(url: URL, isSecurityScoped: Bool = false) {
+        guard SupportedMedia.isSupported(url: url) else {
+            viewModel.errorBannerMessage = SupportedMedia.unsupportedMessage(for: url)
             return
         }
-
-        viewModel.startProcessing(videoURL: url)
+        viewModel.startProcessing(videoURL: url, isSecurityScoped: isSecurityScoped)
     }
+
 }
 
 struct UploadProcessingView_Previews: PreviewProvider {

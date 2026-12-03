@@ -5,9 +5,14 @@ import AppKit
 import CoreGraphics
 
 func createStillMarkerIcon(size: CGFloat) -> NSImage? {
-    let image = NSImage(size: NSSize(width: size, height: size))
-
-    image.lockFocus()
+    guard size.isFinite, size >= 1, size <= 16384,
+          let space = CGColorSpace(name: CGColorSpace.sRGB),
+          let bitmap = CGContext(data: nil, width: Int(size), height: Int(size),
+                                 bitsPerComponent: 8, bytesPerRow: 0, space: space,
+                                 bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+    NSGraphicsContext.saveGraphicsState()
+    defer { NSGraphicsContext.restoreGraphicsState() }
+    NSGraphicsContext.current = NSGraphicsContext(cgContext: bitmap, flipped: false)
 
     // Clear the entire canvas to transparent
     NSColor.clear.setFill()
@@ -277,9 +282,8 @@ func createStillMarkerIcon(size: CGFloat) -> NSImage? {
     NSColor(white: 1.0, alpha: 0.35).setFill()
     glint2.fill()
 
-    image.unlockFocus()
-
-    return image
+    guard let image = bitmap.makeImage() else { return nil }
+    return NSImage(cgImage: image, size: NSSize(width: size, height: size))
 }
 
 func saveIconAsset(image: NSImage, size: Int, path: String) {

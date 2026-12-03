@@ -6,6 +6,7 @@
 //
 
 import SwiftUI
+import StillMarkerCore
 
 struct FilmstripView: View {
     let frames: [Frame]
