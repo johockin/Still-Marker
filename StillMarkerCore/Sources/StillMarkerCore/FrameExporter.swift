@@ -17,7 +17,31 @@ public struct BatchExportResult: Sendable, Equatable {
     }
 }
 
+/// Encoded representations for public.tiff and public.png pasteboard types.
+/// No pasteboard access occurs in the core.
+public struct FramePasteboardData: Sendable {
+    public let tiff: Data
+    public let png: Data
+}
+
 public enum FrameExporter {
+    /// Re-extract once from the source, never from the reduced preview cache.
+    public static func pasteboardData(videoURL: URL, timestamp: Double,
+                                       processor: any VideoProcessing) async throws -> FramePasteboardData {
+        try Task.checkCancellation()
+        guard let provenance = StillProvenance(sourceURL: videoURL, seconds: timestamp) else {
+            throw VideoProcessingError.frameExtractionFailed("Invalid source timestamp.")
+        }
+        let image = try await processor.extractSingleFrame(from: videoURL, at: timestamp)
+        try Task.checkCancellation()
+        guard let tiff = ImageUtilities.encodeImageData(nsImage: image, format: .tiff, provenance: provenance),
+              let png = ImageUtilities.encodeImageData(nsImage: image, format: .png, provenance: provenance) else {
+            throw VideoProcessingError.frameExtractionFailed("Could not encode the source frame for copying.")
+        }
+        try Task.checkCancellation()
+        return FramePasteboardData(tiff: tiff, png: png)
+    }
+
     public static func filename(videoURL: URL?, timestamp: Double) -> String {
         let prefix = videoURL.map { sanitize($0.deletingPathExtension().lastPathComponent) + "_" } ?? ""
         return "\(prefix)frame_\(Frame.formatTimestampForFilename(timestamp))"
@@ -47,9 +71,12 @@ public enum FrameExporter {
     public static func exportSingle(videoURL: URL, timestamp: Double, format: ExportFormat,
                                      to destinationURL: URL, processor: any VideoProcessing) async throws {
         try Task.checkCancellation()
+        guard let provenance = StillProvenance(sourceURL: videoURL, seconds: timestamp) else {
+            throw VideoProcessingError.frameExtractionFailed("Invalid source timestamp.")
+        }
         let image = try await processor.extractSingleFrame(from: videoURL, at: timestamp)
         try Task.checkCancellation()
-        guard let data = ImageUtilities.encodeImageData(nsImage: image, format: format) else {
+        guard let data = ImageUtilities.encodeImageData(nsImage: image, format: format, provenance: provenance) else {
             throw VideoProcessingError.frameExtractionFailed("Could not encode the source frame as \(format.rawValue).")
         }
         try Task.checkCancellation()
