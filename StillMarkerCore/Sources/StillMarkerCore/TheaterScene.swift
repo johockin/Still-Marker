@@ -54,7 +54,7 @@ public struct TheaterScene: View {
                         Text(current?.formattedTimestamp ?? "")
                         if transport.isPaused { Text("Paused").foregroundStyle(gold) }
                         Spacer()
-                        Text("P pick · Space pick / pause · ← → scrub · Esc grid")
+                        Text("P / Space pick · ← → scrub · Return resume · Esc grid")
                         Button("Cancel", action: cancel).buttonStyle(.plain)
                             .keyboardShortcut(".", modifiers: .command)
                     }

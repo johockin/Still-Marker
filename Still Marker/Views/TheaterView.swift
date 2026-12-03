@@ -27,15 +27,26 @@ struct TheaterView: View {
         }
         .overlay {
             KeyEventHandlingView(
-                onLeftArrow: { viewModel.theater.scrub(by: -1) },
-                onRightArrow: { viewModel.theater.scrub(by: 1) },
-                onShiftLeftArrow: { viewModel.theater.scrub(by: -1) },
-                onShiftRightArrow: { viewModel.theater.scrub(by: 1) },
+                onLeftArrow: { handle(.left) },
+                onRightArrow: { handle(.right) },
+                onShiftLeftArrow: { handle(.left) },
+                onShiftRightArrow: { handle(.right) },
                 onUpArrow: {}, onDownArrow: {},
                 onEscape: { withAnimation(.easeInOut(duration: 0.35)) { viewModel.state = .results } },
-                onPick: pickCurrent,
-                onSpace: { pickCurrent(); viewModel.theater.togglePause() })
+                onPick: { handle(.p) },
+                onSpace: { handle(.space) },
+                onReturn: { handle(.return) })
                 .frame(width: 0, height: 0).allowsHitTesting(false)
+        }
+        .task(id: viewModel.theater.isPaused) {
+            guard !viewModel.theater.isPaused else { return }
+            while !Task.isCancelled {
+                do {
+                    try await Task.sleep(nanoseconds: UInt64(TheaterState.displayInterval * 1_000_000_000))
+                } catch { return }
+                guard !Task.isCancelled else { return }
+                viewModel.advanceTheater()
+            }
         }
         .task(id: displayedFrame?.id) {
             guard let frame = displayedFrame else { return }
@@ -50,8 +61,10 @@ struct TheaterView: View {
             withAnimation(.easeOut(duration: 0.25)) { bloomID = nil }
         }
     }
-    private func pickCurrent() {
-        if let frame = displayedFrame { pick(frame) }
+    private func handle(_ key: TheaterState.Key) {
+        if let index = viewModel.theater.handle(key), viewModel.extractedFrames.indices.contains(index) {
+            pick(viewModel.extractedFrames[index])
+        }
     }
     private func pick(_ frame: Frame) {
         viewModel.addTheatricalPick(frame)

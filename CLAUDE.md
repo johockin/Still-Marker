@@ -5,7 +5,7 @@
 ## Current Status
 
 **Phase**: M9 — Theatrical Extraction (Phases 3–5 implemented in isolated Sprint 2b lane, awaiting review)
-**Next**: Planning review and Johnny’s visual QA of Sprint 2b
+**Next**: Planning review and Johnny’s visual QA of Sprint 2b-2 (restored 1.5-second theater pace)
 **Blockers**: None
 
 ### Roadmap (next up)
@@ -429,6 +429,13 @@ Two-part: (a) immediately tighten the allowlist + show a useful error for unsupp
 ---
 
 ## Action Log
+
+### 2026-12-03 - Sprint 2b-2: restore contemplative theater pace (item 1040)
+- **Agent**: Codex, isolated `workshop/still-marker-sprint2b-2`, based on `78d4860`.
+- **Change**: Independent 1.5-second display ticks; extraction no longer jumps the shown frame. Strip/scrub bounds use displayed history. Grid waits for display catch-up plus extraction completion; Esc remains immediate. Arrows pause, Return resumes from the shown frame, P/Space pick without pausing. Hint updated; extraction ETA unchanged.
+- **Files**: TheaterState, TheaterScene, TheaterView, KeyEventHandling, AppViewModel; TheaterTests/AppViewModelTests; `docs/sprint2b-theater.md`.
+- **Evidence**: 19 targeted tests pass; both headless production-scene shots regenerated and inspected under `.build-lane/shots`. App source typecheck blocked by sandbox-exec / SwiftUI macro plugin; evidence in `.build-lane/typecheck.log`.
+- **Status**: Draft for Planning review; no UI launch/install, main-checkout edits, commits or full-suite run. Supersedes the live-edge playback/Space-pause behavior in the preceding Sprint 2b entry.
 
 ### 2026-12-03 - Sprint 2b: theatrical extraction phases 3–5
 - **Agent**: Codex, isolated `workshop/still-marker-sprint2b`, built on Sprint 2a.

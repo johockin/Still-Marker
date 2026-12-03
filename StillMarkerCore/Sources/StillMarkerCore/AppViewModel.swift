@@ -204,6 +204,12 @@ public final class AppViewModel: ObservableObject {
         }
     }
 
+    public func advanceTheater() {
+        guard state == .processing else { return }
+        theater.tick()
+        if theater.shouldSettleIntoGrid { state = .results }
+    }
+
     public func persistSession(pickTimestamps: [Double], pickSourceIndices: [Int], viewMode: String,
                                frameIndex: Int, format: String) {
         guard let url = selectedVideoURL else { return }

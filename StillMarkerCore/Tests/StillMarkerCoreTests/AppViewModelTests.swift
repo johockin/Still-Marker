@@ -84,6 +84,9 @@ final class AppViewModelTests: XCTestCase {
         XCTAssertEqual(model.skippedFrameCount, 2)
         XCTAssertEqual(model.lastBackendUsed, .avFoundation)
         XCTAssertEqual(model.videoDuration, 8)
+        XCTAssertEqual(model.state, .processing)
+        XCTAssertFalse(model.theater.shouldSettleIntoGrid)
+        model.advanceTheater()
         XCTAssertEqual(model.state, .results)
         XCTAssertTrue(model.theater.shouldSettleIntoGrid)
     }
@@ -224,16 +227,41 @@ final class AppViewModelTests: XCTestCase {
         try await settle { model.extractedFrames.count == 1 }
         model.addTheatricalPick(first)
         model.addTheatricalPick(first)
-        model.theater.togglePause()
+        model.theater.handle(.left)
         await processor.stream(second, for: url)
         try await settle { model.extractedFrames.count == 2 }
         XCTAssertEqual(model.theater.scrubIndex, 0)
         XCTAssertEqual(store.load()?.pickTimestamps, [0])
         await processor.finish(url, frames: [first, second])
-        try await settle { model.state == .results }
+        try await settle { model.isExtractionComplete }
+        model.advanceTheater()
+        XCTAssertEqual(model.state, .processing)
+        model.theater.handle(.return)
+        model.advanceTheater()
+        XCTAssertEqual(model.state, .results)
         XCTAssertEqual(model.consumeTheatricalPicks(), [first])
         model.cancelProcessing()
         XCTAssertEqual(model.theater, TheaterState())
+    }
+
+    func testEscapeToGridKeepsExtractionRunningAndPicks() async throws {
+        let (root, processor, _, model) = try fixture()
+        defer { model.cleanupTempFiles(); try? FileManager.default.removeItem(at: root) }
+        let url = root.appendingPathComponent("escape.mov")
+        model.startProcessing(videoURL: url)
+        try await waitForRequest(url, processor: processor)
+        let first = frame(0), second = frame(1)
+        await processor.stream(first, for: url)
+        try await settle { model.extractedFrames.count == 1 }
+        model.addTheatricalPick(first)
+        model.state = .results // Theater Escape action
+        model.advanceTheater()
+        XCTAssertEqual(model.theater.scrubIndex, 0)
+        await processor.finish(url, frames: [first, second])
+        try await settle { model.isExtractionComplete }
+        XCTAssertEqual(model.state, .results)
+        XCTAssertEqual(model.extractedFrames.count, 2)
+        XCTAssertEqual(model.consumeTheatricalPicks(), [first])
     }
 
     func testTheaterPickPreservesPendingRestoreAndExportFormat() throws {
