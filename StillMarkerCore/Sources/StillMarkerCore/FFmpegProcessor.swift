@@ -1,6 +1,7 @@
 import AppKit
 import Foundation
 import Darwin
+import ImageIO
 
 /// A single lock owns launch/cancel/resume races. Dedicated readers drain both pipes
 /// before exit completion; cancellation never waits for a blocked pipe reader.
@@ -81,9 +82,11 @@ private final class ProcessBuffers: @unchecked Sendable {
 
 public actor FFmpegProcessor: VideoProcessing {
     private let executableURL: URL?
+    private let probeURL: URL?
     private let processTimeout: TimeInterval
-    public init(executableURL: URL? = FFmpegLocator.resolve(), processTimeout: TimeInterval = 30) {
+    public init(executableURL: URL? = FFmpegLocator.resolve(), processTimeout: TimeInterval = 30, probeURL: URL? = nil) {
         self.executableURL = executableURL
+        self.probeURL = probeURL ?? executableURL?.deletingLastPathComponent().appendingPathComponent("ffprobe")
         self.processTimeout = processTimeout.isFinite && processTimeout > 0 ? processTimeout : 30
     }
     public nonisolated func adaptiveInterval(forDuration duration: Double) -> Double { FrameSchedule.adaptiveInterval(forDuration: duration) }
@@ -96,17 +99,59 @@ public actor FFmpegProcessor: VideoProcessing {
         let duration = h * 3600 + m * 60 + s
         return duration.isFinite && duration > 0 ? duration : nil
     }
-    private func run(_ arguments: [String], timeout: TimeInterval = 30) async throws -> (Int32, Data, Data) {
+    private func run(_ arguments: [String], timeout: TimeInterval = 30, executable: URL? = nil) async throws -> (Int32, Data, Data) {
         try Task.checkCancellation()
-        guard let executableURL, FileManager.default.isExecutableFile(atPath: executableURL.path) else {
+        guard let executableURL = executable ?? executableURL, FileManager.default.isExecutableFile(atPath: executableURL.path) else {
             throw VideoProcessingError.ffmpegNotFound
         }
         let state = SubprocessState()
         return try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { continuation in
-                state.launch(url: executableURL, arguments: ["-nostdin"] + arguments, timeout: min(timeout, processTimeout), continuation: continuation)
+                state.launch(url: executableURL, arguments: (executable == nil ? ["-nostdin"] : []) + arguments, timeout: min(timeout, processTimeout), continuation: continuation)
             }
         } onCancel: { state.stop(CancellationError()) }
+    }
+    /// Primaries determine the gamut; transfer is a fallback for incomplete tags.
+    /// This assigns a profile to decoded RGB samples; it does not tone-map HDR.
+    public static func colorSpace(colorPrimaries: String?, colorTransfer: String?) -> CGColorSpace {
+        func name(_ tag: String?) -> CFString? {
+            switch tag?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
+            case "bt709": return CGColorSpace.itur_709
+            case "smpte432", "display p3", "display-p3", "display_p3": return CGColorSpace.displayP3
+            case "bt2020", "bt2020-10", "bt2020-12": return CGColorSpace.itur_2020
+            default: return nil
+            }
+        }
+        return CGColorSpace(name: name(colorPrimaries) ?? name(colorTransfer) ?? CGColorSpace.sRGB)!
+    }
+    private func sourceColorSpace(_ videoURL: URL) async throws -> CGColorSpace {
+        guard let probeURL, FileManager.default.isExecutableFile(atPath: probeURL.path) else {
+            return Self.colorSpace(colorPrimaries: nil, colorTransfer: nil)
+        }
+        do {
+            let (status, data, _) = try await run(["-v", "error", "-select_streams", "v:0",
+                "-show_entries", "stream=color_primaries,color_transfer", "-of", "json", videoURL.path],
+                timeout: 10, executable: probeURL)
+            try Task.checkCancellation()
+            struct Probe: Decodable {
+                struct Stream: Decodable { let color_primaries: String?; let color_transfer: String? }
+                let streams: [Stream]
+            }
+            let stream = status == 0 ? (try? JSONDecoder().decode(Probe.self, from: data))?.streams.first : nil
+            return Self.colorSpace(colorPrimaries: stream?.color_primaries, colorTransfer: stream?.color_transfer)
+        } catch {
+            if error is CancellationError || Task.isCancelled { throw CancellationError() }
+            return Self.colorSpace(colorPrimaries: nil, colorTransfer: nil)
+        }
+    }
+    // Materialize pixels before the extraction scratch directory is removed.
+    private func taggedImage(at url: URL, colorSpace: CGColorSpace) throws -> NSImage {
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+              let decoded = CGImageSourceCreateImageAtIndex(source, 0, [kCGImageSourceShouldCacheImmediately: true] as CFDictionary),
+              let tagged = decoded.copy(colorSpace: colorSpace) else {
+            throw VideoProcessingError.frameExtractionFailed("Invalid output image")
+        }
+        return ImageUtilities.nsImage(from: tagged)
     }
     public func getVideoDuration(videoURL: URL) async throws -> Double {
         let (_, _, stderr) = try await run(["-i", videoURL.path], timeout: 10)
@@ -120,7 +165,7 @@ public actor FFmpegProcessor: VideoProcessing {
     private func extract(from videoURL: URL, at timestamp: Double, to outputURL: URL, preview: Bool) async throws {
         guard timestamp.isFinite, timestamp >= 0 else { throw VideoProcessingError.frameExtractionFailed("Invalid timestamp") }
         let encoding = preview ? ["-q:v", "2", "-vf", "scale=1920:1080:force_original_aspect_ratio=decrease"] : ["-c:v", "png"]
-        let (status, _, stderr) = try await run(["-ss", String(timestamp), "-i", videoURL.path, "-frames:v", "1"] + encoding + ["-y", outputURL.path])
+        let (status, _, stderr) = try await run(["-ss", String(timestamp), "-i", videoURL.path, "-map", "0:v:0", "-frames:v", "1"] + encoding + ["-y", outputURL.path])
         try Task.checkCancellation()
         guard status == 0 else { throw VideoProcessingError.frameExtractionFailed(String(String(decoding: stderr, as: UTF8.self).suffix(280))) }
     }
@@ -130,14 +175,14 @@ public actor FFmpegProcessor: VideoProcessing {
         defer { try? FileManager.default.removeItem(at: scratch) }
         let url = scratch.appendingPathComponent("frame.png")
         try await extract(from: videoURL, at: timestamp, to: url, preview: false)
-        guard let image = NSImage(contentsOf: url), image.isValid else { throw VideoProcessingError.frameExtractionFailed("Invalid output image") }
-        return image
+        return try taggedImage(at: url, colorSpace: await sourceColorSpace(videoURL))
     }
     public func extractFrames(from videoURL: URL, offset: Double = 0, density: ExtractionDensity = .auto, sessionDirectory: URL,
                               onFrame: (@Sendable (Frame) -> Void)? = nil,
                               progressCallback: @escaping @Sendable (Double, String) -> Void) async throws -> ExtractionResult {
         progressCallback(0, "Analyzing video...")
         let duration = try await getVideoDuration(videoURL: videoURL)
+        let colorSpace = try await sourceColorSpace(videoURL)
         let times = FrameSchedule.timestamps(duration: duration, offset: offset, interval: density.interval(forDuration: duration))
         let scratch = sessionDirectory.appendingPathComponent("scratch-\(UUID())", isDirectory: true)
         try FileManager.default.createDirectory(at: scratch, withIntermediateDirectories: true)
@@ -148,10 +193,13 @@ public actor FFmpegProcessor: VideoProcessing {
             do {
                 let scratchURL = scratch.appendingPathComponent("frame.jpg")
                 try await extract(from: videoURL, at: time, to: scratchURL, preview: true)
-                guard let image = NSImage(contentsOf: scratchURL), image.isValid else { throw VideoProcessingError.frameExtractionFailed("Invalid preview") }
+                let image = try taggedImage(at: scratchURL, colorSpace: colorSpace)
                 let id = UUID()
                 let url = Frame.createTempImageURL(for: id, in: sessionDirectory)
-                try FileManager.default.moveItem(at: scratchURL, to: url)
+                guard let data = ImageUtilities.encodeImageData(nsImage: image, format: .jpeg) else {
+                    throw VideoProcessingError.frameExtractionFailed("Could not encode preview")
+                }
+                try data.write(to: url, options: .atomic)
                 let frame = Frame(id: id, timestamp: time, thumbnail: image.resizedToFit(maxSize: CGSize(width: 200, height: 112)), fullImageURL: url)
                 try Task.checkCancellation()
                 frames.append(frame); onFrame?(frame)
