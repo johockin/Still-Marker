@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <title>Deadpan — C Unimpressed</title>
+  <defs>
+    <!-- Apple template drop shadow: black 30%, y +10 px, blur 10 px -->
+    <filter id="tile-shadow" filterUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="10"/>
+      <feOffset dx="0" dy="10"/>
+      <feComponentTransfer>
+        <feFuncA type="linear" slope="0.30"/>
+      </feComponentTransfer>
+      <feMerge>
+        <feMergeNode/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    <!-- Paper vertical gradient #FFFBF5 -> #F7EFE2 -->
+    <linearGradient id="paper-grad" gradientUnits="userSpaceOnUse" x1="512" y1="100" x2="512" y2="924">
+      <stop offset="0%" stop-color="#FFFBF5"/>
+      <stop offset="100%" stop-color="#F7EFE2"/>
+    </linearGradient>
+    <!-- Glass 135-deg gradient #CCCBC9 top-left to #8E9092 bottom-right -->
+    <linearGradient id="glass-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#CCCBC9"/>
+      <stop offset="100%" stop-color="#8E9092"/>
+    </linearGradient>
+    <clipPath id="glass-clip">
+      <circle cx="512.0" cy="512.0" r="189.5"/>
+    </clipPath>
+    <clipPath id="lid-merge-clip">
+      <circle cx="512.0" cy="512.0" r="200.0"/>
+    </clipPath>
+    <linearGradient id="lid-shadow-grad" gradientUnits="userSpaceOnUse" x1="512" y1="421.0" x2="512" y2="442.0">
+      <stop offset="0%" stop-color="#282B2E" stop-opacity="0.30"/>
+      <stop offset="100%" stop-color="#282B2E" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Squircle tile with Apple drop shadow -->
+  <path d="M 396.000 100.000 L 628.000 100.000 C 748.184 100.000 783.415 100.000 822.988 120.164 A 185.000 185.000 0 0 1 903.836 201.012 C 924.000 240.585 924.000 275.816 924.000 396.000 L 924.000 628.000 C 924.000 748.184 924.000 783.415 903.836 822.988 A 185.000 185.000 0 0 1 822.988 903.836 C 783.415 924.000 748.184 924.000 628.000 924.000 L 396.000 924.000 C 275.816 924.000 240.585 924.000 201.012 903.836 A 185.000 185.000 0 0 1 120.164 822.988 C 100.000 783.415 100.000 748.184 100.000 628.000 L 100.000 396.000 C 100.000 275.816 100.000 240.585 120.164 201.012 A 185.000 185.000 0 0 1 201.012 120.164 C 240.585 100.000 275.816 100.000 396.000 100.000 Z" fill="url(#paper-grad)" filter="url(#tile-shadow)"/>
+  <!-- 2 px inner stroke #E6DFD2 -->
+  <path d="M 395.400 101.000 L 628.600 101.000 C 748.134 101.000 783.174 101.000 822.534 121.055 A 184.000 184.000 0 0 1 902.945 201.466 C 923.000 240.826 923.000 275.866 923.000 395.400 L 923.000 628.600 C 923.000 748.134 923.000 783.174 902.945 822.534 A 184.000 184.000 0 0 1 822.534 902.945 C 783.174 923.000 748.134 923.000 628.600 923.000 L 395.400 923.000 C 275.866 923.000 240.826 923.000 201.466 902.945 A 184.000 184.000 0 0 1 121.055 822.534 C 101.000 783.174 101.000 748.134 101.000 628.600 L 101.000 395.400 C 101.000 275.866 101.000 240.826 121.055 201.466 A 184.000 184.000 0 0 1 201.466 121.055 C 240.826 101.000 275.866 101.000 395.400 101.000 Z" fill="none" stroke="#E6DFD2" stroke-width="2"/>
+
+  <!-- Lens bezel (outer diameter 453 px, 37 px ring) -->
+  <circle cx="512.0" cy="512.0" r="226.5" fill="#282B2E"/>
+  <!-- Glass interior (radius 189.5 px) -->
+  <circle cx="512.0" cy="512.0" r="189.5" fill="url(#glass-grad)"/>
+  <!-- Lid shadow: 21 px band under lid line, #282B2E 30% -> 0% -->
+  <rect x="280" y="421.0" width="464" height="21.0" fill="url(#lid-shadow-grad)" clip-path="url(#glass-clip)"/>
+  <!-- Lid: dead-level horizontal edge at y = 421, silhouette follows lens -->
+  <rect x="280" y="280.0" width="464" height="141.0" fill="#282B2E" clip-path="url(#lid-merge-clip)"/>
+  <!-- Pupil: radius 82 px, stays whole -->
+  <circle cx="512.0" cy="512.0" r="82.0" fill="#282B2E"/>
+  <!-- Gold catchlight ring: outer diameter 62 px, stroke 13 px -->
+  <circle cx="438.0" cy="477.0" r="24.5" fill="none" stroke="#D1B35C" stroke-width="13.0"/>
+</svg>

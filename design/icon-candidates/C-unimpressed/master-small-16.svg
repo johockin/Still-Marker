@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+  <title>Deadpan — C Unimpressed (16px small master)</title>
+  <defs>
+    <clipPath id="lid-clip-16">
+      <circle cx="7.5" cy="7.5" r="4.0"/>
+    </clipPath>
+  </defs>
+
+  <!-- Flat paper tile (13x13, no shadow) + crisp 1 px edge -->
+  <path d="M 5.670 1.000 L 9.330 1.000 C 11.226 1.000 11.782 1.000 12.406 1.318 A 2.919 2.919 0 0 1 13.682 2.594 C 14.000 3.218 14.000 3.774 14.000 5.670 L 14.000 9.330 C 14.000 11.226 14.000 11.782 13.682 12.406 A 2.919 2.919 0 0 1 12.406 13.682 C 11.782 14.000 11.226 14.000 9.330 14.000 L 5.670 14.000 C 3.774 14.000 3.218 14.000 2.594 13.682 A 2.919 2.919 0 0 1 1.318 12.406 C 1.000 11.782 1.000 11.226 1.000 9.330 L 1.000 5.670 C 1.000 3.774 1.000 3.218 1.318 2.594 A 2.919 2.919 0 0 1 2.594 1.318 C 3.218 1.000 3.774 1.000 5.670 1.000 Z" fill="#FBF5EB"/>
+  <path d="M 5.811 1.500 L 9.189 1.500 C 10.940 1.500 11.453 1.500 12.029 1.794 A 2.694 2.694 0 0 1 13.206 2.971 C 13.500 3.547 13.500 4.060 13.500 5.811 L 13.500 9.189 C 13.500 10.940 13.500 11.453 13.206 12.029 A 2.694 2.694 0 0 1 12.029 13.206 C 11.453 13.500 10.940 13.500 9.189 13.500 L 5.811 13.500 C 4.060 13.500 3.547 13.500 2.971 13.206 A 2.694 2.694 0 0 1 1.794 12.029 C 1.500 11.453 1.500 10.940 1.500 9.189 L 1.500 5.811 C 1.500 4.060 1.500 3.547 1.794 2.971 A 2.694 2.694 0 0 1 2.971 1.794 C 3.547 1.500 4.060 1.500 5.811 1.500 Z" fill="none" stroke="#E6DFD2" stroke-width="1"/>
+
+  <!-- Lens bezel (9 px) + flat glass (7 px) -->
+  <circle cx="7.5" cy="7.5" r="4.5" fill="#282B2E"/>
+  <circle cx="7.5" cy="7.5" r="3.5" fill="#B9B9B8"/>
+
+  <!-- Dead-level lid: covers rows 3 and 4, snapped sharply to y = 5.0 (2 rows of lid) -->
+  <rect x="3" y="3" width="9" height="2" fill="#282B2E" clip-path="url(#lid-clip-16)" shape-rendering="crispEdges"/>
+
+  <!-- Solid round 3 px pupil strictly inside [6,9]x[6,9] (zero bleed into glass row 5) -->
+  <rect x="6" y="6" width="3" height="3" rx="0.8" fill="#282B2E"/>
+</svg>
